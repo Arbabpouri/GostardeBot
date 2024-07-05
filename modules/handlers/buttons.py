@@ -1,0 +1,191 @@
+
+from telethon import Button
+from telethon.tl.functions.channels import GetFullChannelRequest
+from telethon.types import PeerChannel, ChatFull, ChannelFull
+from typing import List, Tuple
+from ..database import Channel, User, engine, BannerType
+from sqlalchemy.orm import Session
+
+
+
+class InlineButtonsData:
+    BANNER_PANEL = "BANNER_PANEL"
+    CHANNEL_SETTING = "CHANNEL_SETTING"
+    BACK_TO_START_MENU = "BACK_TO_START_MENU"
+    BANNERS_SETTING = "BANNERS_SETTING"
+    ADVANCED_STATS = "ADVANCED_STATS"
+    USER_STATS = "NORMAL_STATS"
+    ADMIN_PANEL = "ADMIN_PANEL"
+    REPLY_PANEL = "REPLY_PANEL"
+    PIN_PANEL = "PIN_PANEL"
+    SEND_INFO = "TRANSFER_INFORMATIONAL"
+    ADD_NEW_CHANNEL = "ADD_NEW_CHANNEL"
+    DELETE_CHANNEL = "DELETE-CHANNEL-"
+    delete_channel = lambda channel_id: f"{InlineButtonsData.DELETE_CHANNEL}{channel_id}"
+    BANNER_TYPE_SETTING = "BANNER_TYPE_SETTING-"
+    banner_type_setting = lambda banner_type_id: f"{InlineButtonsData.BANNER_TYPE_SETTING}{banner_type_id}"
+    SET_BANNER_TYPE = "SET_BANNER_TYPE-"
+    set_banner_type = lambda banner_type_id: f"{InlineButtonsData.SET_BANNER_TYPE}{banner_type_id}"
+    DELETE_BANNER_TYPE = "DELETE_BANNER_TYPE-"
+    delete_banner_type = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE}{banner_type_id}"
+    SHOW_BANNER_TYPE = "SHOW_BANNER_TYPE-"
+    show_banner_type = lambda banner_type_id: f"{InlineButtonsData.SHOW_BANNER_TYPE}{banner_type_id}"
+
+
+class InlineButtonsString:
+    BANNER_PANEL = "👀 بخش بنر"
+    CHANNEL_SETTING = "🔐 تنظیمات کانال"
+    BACK_TO_START_MENU = "🏠 بازگشت"
+    BANNERS_SETTING = "📍 تنظیمات بنر ها"
+    ADVANCED_STATS = "🔹 آمار پیشرفته"
+    USER_STATS = "🔹 آمار کاربر"
+    ADMIN_PANEL = "🔹 بخش ادمین"
+    REPLY_PANEL = "🔹 بخش ریپلای"
+    PIN_PANEL = "🔹 بخش سنجاق"
+    SEND_INFO = "🔹 انتقال اطلاعات"
+    ADD_NEW_CHANNEL = "➕ افزودن کانال جدید ➕"
+    DELETE_CHANNEL = "➖ حذف کانال ➖"
+    banner_type_setting = lambda name: f"🔺 {name}"
+    SET_BANNER_TYPE = "📍 تنظیم بنر"
+    DELETE_BANNER_TYPE = "📍 حذف بنر"
+    SHOW_BANNER_TYPE = "📍 مشاهده بنر"
+
+
+# Button.inline(InlineButtonsString, InlineButtonsData),
+
+class InlineButtons:
+
+
+    START_MENU = (
+        (
+            Button.inline(InlineButtonsString.CHANNEL_SETTING, InlineButtonsData.CHANNEL_SETTING),
+            Button.inline(InlineButtonsString.BANNER_PANEL, InlineButtonsData.BANNER_PANEL),
+        )
+    )
+
+    ADMIN_PANEL = (
+        (
+            Button.inline(InlineButtonsString.BANNERS_SETTING, InlineButtonsData.BANNERS_SETTING),
+        ),
+        (
+            Button.inline(InlineButtonsString.USER_STATS, InlineButtonsData.USER_STATS),
+            Button.inline(InlineButtonsString.ADVANCED_STATS, InlineButtonsData.ADVANCED_STATS),
+        ),
+        (
+            Button.inline(InlineButtonsString.REPLY_PANEL, InlineButtonsData.REPLY_PANEL),
+            Button.inline(InlineButtonsString.ADMIN_PANEL, InlineButtonsData.ADMIN_PANEL),
+        ),
+        (
+            Button.inline(InlineButtonsString.SEND_INFO, InlineButtonsData.SEND_INFO),
+            Button.inline(InlineButtonsString.PIN_PANEL, InlineButtonsData.PIN_PANEL),
+        ),
+    )
+
+    BACK_TO_START_MENU = (
+        Button.inline(InlineButtonsString.BACK_TO_START_MENU, InlineButtonsData.BACK_TO_START_MENU),        
+    )
+
+
+    @staticmethod
+    def banner_panel() -> List[Tuple[Button]]:
+
+        with Session(engine) as session:
+            banners_type = session.query(BannerType).all()
+    
+        buttons = []
+
+        if not banners_type:  # -> if len(banners_type) == 0:
+            buttons.append(InlineButtons.BACK_TO_START_MENU)
+            return buttons
+
+        elif len(banners_type) == 1:
+            buttons.append(
+                (
+                    Button.inline(
+                        InlineButtonsString.banner_type_setting(banners_type[0].title),
+                        InlineButtonsData.banner_type_setting(banners_type[0].id),
+                    ),
+                )
+            )
+
+            buttons.append(InlineButtons.BACK_TO_START_MENU)
+
+            return buttons
+
+        for i in range(0, len(banners_type), 2):
+            if i == len(banners_type) - 1:
+                break
+            banner_1 = banners_type[i]
+            banner_2 =banners_type[i + 1]
+            buttons.append(
+                (
+                    Button.inline(InlineButtonsString.banner_type_setting(banner_1.title), InlineButtonsData.banner_type_setting(banner_1.id)),
+                    Button.inline(InlineButtonsString.banner_type_setting(banner_2.title), InlineButtonsData.banner_type_setting(banner_2.id)),
+                )
+            )
+        
+        if len(banners_type) % 2 != 0:
+            buttons.append(
+                (
+                    Button.inline(
+                        InlineButtonsString.banner_type_setting(banners_type[-1].title),
+                        InlineButtonsData.banner_type_setting(banners_type[-1].id),
+                    ),
+                )
+            )
+        
+        buttons.append(InlineButtons.BACK_TO_START_MENU)
+
+        return buttons
+    
+
+    @staticmethod
+    def channels_buttons(user_id: int) -> List[Tuple[Button]]:
+        with Session(engine) as session:
+            user = session.query(User).filter_by(user_id=int(user_id)).first()
+                
+            channels = []
+            user_channels = user.channels
+            for channel in user_channels:
+                channel_info = GetFullChannelRequest(PeerChannel(channel.channel_id))
+                print(channel_info)
+                # channels.append(
+                #     (
+                #         Button.url(channel_info, "url"),
+                #         Button.inline(InlineButtonsString.DELETE_CHANNEL, InlineButtonsData.delete_channel(channel.channel_id))
+                #     )
+
+                # )
+        
+        return channels
+
+
+    @staticmethod
+    def channel_setting(user_id: int) -> Tuple[Tuple[Button]]:
+
+        buttons = (
+            InlineButtons.channels_buttons(user_id),
+
+            (
+                Button.inline(InlineButtonsString.ADD_NEW_CHANNEL, InlineButtonsData.ADD_NEW_CHANNEL),
+            ),
+            InlineButtons.BACK_TO_START_MENU,
+        )
+
+        return buttons
+
+
+    @staticmethod
+    def banner_type_setting(banner_type_id: int) -> Tuple[Tuple[Button]]:
+        return (
+            (
+                Button.inline(InlineButtonsString.SET_BANNER_TYPE, InlineButtonsData.set_banner_type(banner_type_id)),
+                Button.inline(InlineButtonsString.DELETE_BANNER_TYPE, InlineButtonsData.delete_banner_type(banner_type_id)),
+            ),
+            (
+                Button.inline(InlineButtonsString.SHOW_BANNER_TYPE, InlineButtonsData.show_banner_type(banner_type_id)),
+            ),
+            (
+                InlineButtons.BACK_TO_START_MENU
+            ),
+        )

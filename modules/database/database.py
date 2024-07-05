@@ -1,0 +1,82 @@
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy import String, ForeignKey, Time, Column
+from sqlalchemy import create_engine
+from typing import List, Optional
+from datetime import time
+
+
+
+engine = create_engine("sqlite:///database.db", echo=False)
+
+class Base(DeclarativeBase):
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+
+class User(Base):
+   __tablename__ = "users"
+   user_id: Mapped[int] = mapped_column(unique=True)
+   is_admin: Mapped[bool] = mapped_column(default=False)
+   is_creator: Mapped[bool] = mapped_column(default=False)
+   channels: Mapped[List["Channel"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+   banners: Mapped[List["Banner"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+
+class BannerType(Base):
+    __tablename__ = "banners_type"
+    title: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
+    reply: Mapped[str] = mapped_column(String(300), unique=True, nullable=True)
+    banners: Mapped[List["Banner"]] = relationship(back_populates="banner_type", cascade="all, delete-orphan")
+
+
+class Reshot(Base):
+    __tablename__ = "reshots"
+    time: Mapped[Time] = Column(Time)
+
+
+
+class Banner(Base):
+    __tablename__ = "banners"
+    banner_id: Mapped[int] = mapped_column(unique=True)
+    banner_type_id: Mapped[int] = mapped_column(ForeignKey("banners_type.id"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    user: Mapped["User"] = relationship(back_populates="banners")
+    banner_type: Mapped["BannerType"] = relationship(back_populates="banners")
+
+
+class Channel(Base):
+    __tablename__ = "channels"
+    channel_id: Mapped[int] = mapped_column(unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    user: Mapped["User"] = relationship(back_populates="channels")
+
+
+
+
+def create_table() -> bool:
+    try:
+        Base.metadata.create_all(bind=engine)
+        
+        return True
+    except Exception as e:
+        print(e)
+        return False
+
+def add_defult_data() -> bool:
+    try:
+        from sqlalchemy.orm import Session
+        with Session(engine) as session:
+
+            khale_banner = BannerType(title="بنر خاله")
+            image_banner = BannerType(title="بنر عکسدار")
+            shoger_banner = BannerType(title="بنر شوگر")
+            liner_banner = BannerType(title="بنر خطی")
+            last_post_banner = BannerType(title="بنر پست اخر")
+
+            session.add_all((khale_banner, image_banner, shoger_banner, liner_banner, last_post_banner))
+
+            session.commit()
+
+        return True
+    except Exception as e:
+        print(e)
+        return False
