@@ -11,10 +11,10 @@ def main() -> None:
     client.add_event_handler(callback=TextHandler.admin, event=NewMessage(func=rules.admin_move_text))
     client.add_event_handler(callback=CallBackQueryHandler.user, event=CallbackQuery(func=rules.user_move_inline))
     client.add_event_handler(callback=CallBackQueryHandler.admin, event=CallbackQuery(func=rules.admin_move_inline))
-    
-    
+    client.add_event_handler(callback=GetInformationsHandler.user, event=NewMessage(func=rules.get_informations_user))
+    client.add_event_handler(callback=GetInformationsHandler.admin, event=NewMessage(func=rules.get_informations_admin))
 
-    print("Handler Created")
+    print("Handler Created\nBot running successfully")
 
     client.run_until_disconnected()
 
@@ -30,7 +30,9 @@ if __name__ == "__main__":
         create_table()
     
     elif argv[1] == "defult-data":
+
         add_defult_data()
+    
     else:
         print(
             "error in send arg , args must be : \n"

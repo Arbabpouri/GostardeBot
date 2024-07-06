@@ -1,4 +1,9 @@
-from enum import StrEnum, unique
+from enum import StrEnum
 
-class BannerType(StrEnum):
-    LINER = "بنر خطی"
+
+class BannerTypeEnum(StrEnum):
+    KHALE = "خاله"
+    IMAGE = "عکسدار"
+    SHOGER = "شوگر"
+    LINERY = "خطی"
+    LAST_POST = "پست اخر"

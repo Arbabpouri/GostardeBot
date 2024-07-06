@@ -21,6 +21,7 @@ class InlineButtonsData:
     SEND_INFO = "TRANSFER_INFORMATIONAL"
     ADD_NEW_CHANNEL = "ADD_NEW_CHANNEL"
     DELETE_CHANNEL = "DELETE-CHANNEL-"
+    CANCEL_PROCESS = "CANCEL_PROCESS"
     delete_channel = lambda channel_id: f"{InlineButtonsData.DELETE_CHANNEL}{channel_id}"
     BANNER_TYPE_SETTING = "BANNER_TYPE_SETTING-"
     banner_type_setting = lambda banner_type_id: f"{InlineButtonsData.BANNER_TYPE_SETTING}{banner_type_id}"
@@ -28,6 +29,10 @@ class InlineButtonsData:
     set_banner_type = lambda banner_type_id: f"{InlineButtonsData.SET_BANNER_TYPE}{banner_type_id}"
     DELETE_BANNER_TYPE = "DELETE_BANNER_TYPE-"
     delete_banner_type = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE}{banner_type_id}"
+    DELETE_BANNER_TYPE_N = "DELETE_BANNER_TYPE_N_"
+    delete_banner_type_n = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE_N}{banner_type_id}"
+    DELETE_BANNER_TYPE_Y = "DELETE_BANNER_TYPE_Y_"
+    delete_banner_type_y = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE_Y}{banner_type_id}"
     SHOW_BANNER_TYPE = "SHOW_BANNER_TYPE-"
     show_banner_type = lambda banner_type_id: f"{InlineButtonsData.SHOW_BANNER_TYPE}{banner_type_id}"
 
@@ -49,12 +54,18 @@ class InlineButtonsString:
     SET_BANNER_TYPE = "📍 تنظیم بنر"
     DELETE_BANNER_TYPE = "📍 حذف بنر"
     SHOW_BANNER_TYPE = "📍 مشاهده بنر"
+    CANCEL_PROCESS = "❌ کنسل کردن ❌"
+    YES = "👍 بله"
+    NO = "👎 خیر"
 
 
 # Button.inline(InlineButtonsString, InlineButtonsData),
 
 class InlineButtons:
 
+    BACK_TO_START_MENU = (
+        Button.inline(InlineButtonsString.BACK_TO_START_MENU, InlineButtonsData.BACK_TO_START_MENU),        
+    )
 
     START_MENU = (
         (
@@ -79,12 +90,12 @@ class InlineButtons:
             Button.inline(InlineButtonsString.SEND_INFO, InlineButtonsData.SEND_INFO),
             Button.inline(InlineButtonsString.PIN_PANEL, InlineButtonsData.PIN_PANEL),
         ),
+        BACK_TO_START_MENU
     )
 
-    BACK_TO_START_MENU = (
-        Button.inline(InlineButtonsString.BACK_TO_START_MENU, InlineButtonsData.BACK_TO_START_MENU),        
+    CANCEL_PROCESS = (
+        Button.inline(InlineButtonsString.CANCEL_PROCESS, InlineButtonsData.CANCEL_PROCESS),
     )
-
 
     @staticmethod
     def banner_panel() -> List[Tuple[Button]]:
@@ -189,3 +200,12 @@ class InlineButtons:
                 InlineButtons.BACK_TO_START_MENU
             ),
         )
+
+
+    @staticmethod
+    def delete_banner_type_yn(banner_type_id: int) -> Tuple[Button]:
+        return (
+            Button.inline(InlineButtonsString.YES, InlineButtonsData.delete_banner_type_y(banner_type_id)),
+            Button.inline(InlineButtonsString.NO, InlineButtonsData.delete_banner_type_n(banner_type_id)),
+        )
+    

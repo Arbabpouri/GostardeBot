@@ -1,4 +1,5 @@
 from ..database import User, engine
+from .handlers import InlineButtonsData
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 from .step import step_limit #, USER_STEPS_LIST, ADMIN_STEPS_LIST
@@ -14,7 +15,7 @@ async def user_move_text(event) -> bool:
 
 
 async def user_move_inline(event) -> bool:
-    return (event.sender_id not in step_limit)
+    return (event.sender_id not in step_limit or str(event.data.decode()) == InlineButtonsData.CANCEL_PROCESS)
 
 
 async def admin_move_text(event) -> bool:

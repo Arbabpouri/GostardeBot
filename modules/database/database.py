@@ -3,6 +3,8 @@ from sqlalchemy import String, ForeignKey, Time, Column
 from sqlalchemy import create_engine
 from typing import List, Optional
 from datetime import time
+from config import BotConfig
+from ..enums import BannerTypeEnum
 
 
 
@@ -33,7 +35,6 @@ class Reshot(Base):
     time: Mapped[Time] = Column(Time)
 
 
-
 class Banner(Base):
     __tablename__ = "banners"
     banner_id: Mapped[int] = mapped_column(unique=True)
@@ -50,8 +51,6 @@ class Channel(Base):
     user: Mapped["User"] = relationship(back_populates="channels")
 
 
-
-
 def create_table() -> bool:
     try:
         Base.metadata.create_all(bind=engine)
@@ -61,16 +60,20 @@ def create_table() -> bool:
         print(e)
         return False
 
+
 def add_defult_data() -> bool:
     try:
         from sqlalchemy.orm import Session
         with Session(engine) as session:
 
-            khale_banner = BannerType(title="بنر خاله")
-            image_banner = BannerType(title="بنر عکسدار")
-            shoger_banner = BannerType(title="بنر شوگر")
-            liner_banner = BannerType(title="بنر خطی")
-            last_post_banner = BannerType(title="بنر پست اخر")
+            khale_banner = BannerType(title=f"بنر {BannerTypeEnum.KHALE}")
+            image_banner = BannerType(title=f"بنر {BannerTypeEnum.IMAGE}")
+            shoger_banner = BannerType(title=f"بنر {BannerTypeEnum.SHOGER}")
+            liner_banner = BannerType(title=f"بنر {BannerTypeEnum.LINERY}")
+            last_post_banner = BannerType(title=f"بنر {BannerTypeEnum.LAST_POST}")
+
+            for user in BotConfig.DEFULT_ADMINS_USER_ID:
+                session.add(User(user_id=user, is_admin=True))
 
             session.add_all((khale_banner, image_banner, shoger_banner, liner_banner, last_post_banner))
 

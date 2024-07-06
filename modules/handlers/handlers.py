@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ..database import *
 from .app import client
 from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
-from .step import Step, step_limit, BasePermission
+from .step import Step, step_limit, BasePermission, GetBannerPermission
 from config import Strings
 
 
@@ -30,6 +30,7 @@ def add_user(user_id: int):
             session.add(user)
             session.commit()
 
+
 class CallBackQueryHandler(Base):
 
     async def user(event: CallbackQuery.Event) -> None:
@@ -39,12 +40,29 @@ class CallBackQueryHandler(Base):
         try: 
             match(data):
 
+                case InlineButtonsData.CANCEL_PROCESS:
+                    await event.edit(
+                        Strings.PROCESS_CANCELED,
+                        buttons=InlineButtons.START_MENU
+                    )
+                    if step_limit.get(int(event.sender_id)):
+                        del step_limit[int(event.sender_id)]
+
                 case InlineButtonsData.CHANNEL_SETTING:
                     await event.edit(
                         Strings.CHANNEL_SETTING,
                         buttons=InlineButtons.channel_setting(event.sender_id)
                     )
                 
+                case InlineButtonsData.ADD_NEW_CHANNEL:
+                    await event.edit(
+                        Strings.ADD_NEW_CHANNEL,
+                        buttons=InlineButtons.CANCEL_PROCESS
+                    )
+
+                    step = BasePermission(PART=Step.ADD_NEW_CHANNEL)
+                    step_limit[int(event.sender_id)] = step
+
                 case InlineButtonsData.BANNER_PANEL:
                     await event.edit(
                         Strings.BANNER_PANEL,
@@ -64,6 +82,48 @@ class CallBackQueryHandler(Base):
                         buttons=InlineButtons.banner_type_setting(banner_type_id)
                     )
 
+                case data if data.startswith(InlineButtonsData.SHOW_BANNER_TYPE):
+                    banner_type_id = str(data).replace(InlineButtonsData.BANNER_TYPE_SETTING, '')
+                    with Session(engine) as session:
+                        banner = session.query(User).join(Banner).join(BannerType).filter_by(user_id=int(event.sender_id), banner_type_id=banner_type_id).first()
+                
+                case data if data.startswith(InlineButtonsData.SET_BANNER_TYPE):
+                    banner_type_id = str(data).replace(InlineButtonsData.SET_BANNER_TYPE, '')
+
+                    with Session(engine) as session:
+                        banner = session.query(User).join(Banner).join(BannerType).filter_by(user_id=int(event.sender_id), banner_type_id=banner_type_id).first()
+                        if banner:
+                            session.delete(banner)
+                    
+                    step = GetBannerPermission(PART=Step.GET_BANNER, BANNER_TYPE_ID=banner_type_id)
+                    step_limit[int(event.sender_id)] = step
+
+                    await event.edit(
+                        Strings.SEND_BANNER,
+                        buttons=InlineButtons.CANCEL_PROCESS
+                    )
+                        
+                case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE):
+                    banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE, '')
+                           
+                case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE_Y):
+                    banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE_Y, '')
+                    with Session(engine) as session:
+                        banner = session.query(User).join(Banner).join(BannerType).filter_by(user_id=int(event.sender_id), banner_type_id=banner_type_id).first()
+                    
+                    if banner:
+                        pass
+
+                    else:
+                        pass
+                
+                case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE_N):
+                    banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE_N, '')
+                    await event.edit(
+                        Strings.BACKED,
+                        buttons=InlineButtons.banner_type_setting(banner_type_id)
+                    )
+                    
 
 
 
@@ -72,7 +132,13 @@ class CallBackQueryHandler(Base):
 
     async def admin(event: CallbackQuery.Event) -> None:
 
+        data = str(event.data.decode())
         add_user(int(event.sender_id))
+
+        match(data):
+            
+            case 1:
+                pass
 
 
 class TextHandler(Base):
@@ -117,7 +183,23 @@ class GetInformationsHandler(Base):
     async def user(event: Message) -> None:
 
         add_user(int(event.sender_id))
+        part = step_limit.get(int(event.sender_id)).part
+
+        match(part):
+
+            case Step.ADD_NEW_CHANNEL:
+                pass
+
+            case Step.GET_BANNER:
+                pass
+            
 
     async def admin(event: Message) -> None:
 
         add_user(int(event.sender_id))
+        part = step_limit.get(int(event.sender_id)).part
+
+        match(part):
+
+            case 0:
+                pass
