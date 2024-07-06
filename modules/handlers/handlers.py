@@ -149,8 +149,6 @@ class CallBackQueryHandler(Base):
                     )
                     
 
-
-
         except Exception as e:
             print(e)
 
@@ -178,7 +176,10 @@ class CallBackQueryHandler(Base):
                 )
 
             case InlineButtonsData.USER_STATS:
-                pass
+                
+                await event.edit(Strings.ENTER_USER_ID, buttons=InlineButtons.CANCEL_PROCESS)
+                step = BasePermission(PART=Step.USER_STATS)
+                step_limit[int(event.sender_id)] = step
 
             case InlineButtonsData.ADMIN_PANEL:
                 await event.edit(
@@ -207,18 +208,97 @@ class CallBackQueryHandler(Base):
             case InlineButtonsData.SHOW_ADMINS:
                 pass
 
-            case InlineButtonsData.SEND_INFO:
-                pass
+            case InlineButtonsData.PIN_PANEL:
+                await event.answer(Strings.SOON)
 
-            case InlineButtonsData.REPLY_PANEL:
-                pass
+            case InlineButtonsData.SEND_INFO:
+                await event.edit(Strings.CHANGE_INFO, buttons=InlineButtons.CANCEL_PROCESS)
+                step = BasePermission(PART=Step.CHANGE_INFO)
+                step_limit[int(event.sender_id)] = step
 
             case InlineButtonsData.BANNERS_SETTING:
                 pass
 
-            case InlineButtonsData.PIN_PANEL:
-                await event.answer(Strings.SOON)
 
+            
+
+
+            case InlineButtonsData.REPLY_PANEL:
+                await event.edit(
+                    Strings.REPLY_PANEL,
+                    buttons=InlineButtons.reply_panel()
+                )
+
+            case data if data.startswith(InlineButtonsData.REPLY_SETTING):
+                banner_type_id = data.replace(InlineButtonsData.REPLY_SETTING, '')
+                await event.edit(
+                    Strings.SELECT,
+                    buttons=InlineButtons.reply_panel_setting(banner_type_id)
+                )
+
+            case data if data.startswith(InlineButtonsData.SET_REPLY):
+                banner_type_id = data.replace(InlineButtonsData.SET_REPLY, '')
+
+                await event.edit(
+                    Strings.SEND_REPLY,
+                    buttons=InlineButtons.CANCEL_PROCESS
+                )
+
+                step = BasePermission(PART=Step.GET_REPLY)
+                step_limit[int(event.sender_id)] = step     
+
+            case data if data.startswith(InlineButtonsData.N_REMOVE_REPLY):
+                banner_type_id = data.replace(InlineButtonsData.N_REMOVE_REPLY, '')
+                await event.edit(
+                    Strings.BACKED,
+                    buttons=InlineButtons.reply_panel_setting(banner_type_id)
+                )
+
+            case data if data.startswith(InlineButtonsData.Y_REMOVE_REPLY):
+                banner_type_id = data.replace(InlineButtonsData.Y_REMOVE_REPLY, '')
+
+                with Session(engine) as session:
+                    banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+                
+                    if banner.reply:
+                        banner.reply = None
+                        session.commit()
+                        await event.answer(Strings.REPLY_DELETED, alert=True)
+                        await event.edit(
+                            Strings.REPLY_DELETED,
+                            buttons=InlineButtons.reply_panel_setting(banner_type_id)
+                        )
+
+                    else:
+                        
+                        await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
+
+            case data if data.startswith(InlineButtonsData.REMOVE_REPLY):
+                banner_type_id = data.replace(InlineButtonsData.REMOVE_REPLY, '')
+                await event.edit(
+                    Strings.ARE_YOU_SURE,
+                    buttons=InlineButtons.remove_reply(banner_type_id)
+                )
+
+            case data if data.startswith(InlineButtonsData.SHOW_REPLY):
+                banner_type_id = data.replace(InlineButtonsData.SHOW_REPLY, '')
+                with Session(engine) as session:
+                    banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+
+                    if banner.reply:
+                        
+                        message = await client.get_messages(BotConfig.REPLYS_CHANNEL_ID, ids=banner.reply)
+
+                        if message:
+                            await client.send_message(event.chat_id, message)
+                        else:
+                            await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
+                        
+                    else:
+                        await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
+                
+
+            
 
 
 
@@ -262,7 +342,6 @@ class TextHandler(Base):
 
 class GetInformationsHandler(Base):
 
-
     async def user(event: Message) -> None:
 
         add_user(int(event.sender_id))
@@ -276,7 +355,6 @@ class GetInformationsHandler(Base):
             case Step.GET_BANNER:
                 pass
             
-
     async def admin(event: Message) -> None:
 
         add_user(int(event.sender_id))
@@ -284,5 +362,17 @@ class GetInformationsHandler(Base):
 
         match(part):
 
-            case 0:
+            case Step.ADD_NEW_ADMIN:
+                pass
+
+            case Step.REMOVE_ADMIN:
+                pass
+
+            case Step.GET_REPLY:
+                pass
+
+            case Step.USER_STATS:
+                pass
+
+            case Step.CHANGE_INFO:
                 pass

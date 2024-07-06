@@ -20,25 +20,38 @@ class InlineButtonsData:
     PIN_PANEL = "PIN_PANEL"
     SEND_INFO = "TRANSFER_INFORMATIONAL"
     ADD_NEW_CHANNEL = "ADD_NEW_CHANNEL"
-    DELETE_CHANNEL = "DELETE-CHANNEL-"
+    DELETE_CHANNEL = "DELETE_CHANNEL_"
     CANCEL_PROCESS = "CANCEL_PROCESS"
     ADD_NEW_ADMIN = "ADD_NEW_ADMIN"
     REMOVE_ADMIN = "REMOVE_ADMIN"
     SHOW_ADMINS = "SHOW_ADMINS"
     BACK_TO_ADMIN_MENU = "BACK_TO_ADMIN_MENU"
     delete_channel = lambda channel_id: f"{InlineButtonsData.DELETE_CHANNEL}{channel_id}"
-    BANNER_TYPE_SETTING = "BANNER_TYPE_SETTING-"
+    BANNER_TYPE_SETTING = "BANNER_TYPE-SETTING_"
     banner_type_setting = lambda banner_type_id: f"{InlineButtonsData.BANNER_TYPE_SETTING}{banner_type_id}"
-    SET_BANNER_TYPE = "SET_BANNER_TYPE-"
+    SET_BANNER_TYPE = "SET_BANNER_TYPE_"
     set_banner_type = lambda banner_type_id: f"{InlineButtonsData.SET_BANNER_TYPE}{banner_type_id}"
-    DELETE_BANNER_TYPE = "DELETE_BANNER_TYPE-"
+    DELETE_BANNER_TYPE = "DELETE_BANNER_TYPE_"
     delete_banner_type = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE}{banner_type_id}"
     DELETE_BANNER_TYPE_N = "DELETE_BANNER_TYPE_N_"
     delete_banner_type_n = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE_N}{banner_type_id}"
     DELETE_BANNER_TYPE_Y = "DELETE_BANNER_TYPE_Y_"
     delete_banner_type_y = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE_Y}{banner_type_id}"
-    SHOW_BANNER_TYPE = "SHOW_BANNER_TYPE-"
+    SHOW_BANNER_TYPE = "SHOW_BANNER_TYPE_"
     show_banner_type = lambda banner_type_id: f"{InlineButtonsData.SHOW_BANNER_TYPE}{banner_type_id}"
+    REPLY_SETTING = "REPLY_SETTING_"
+    reply_setting = lambda banner_type_id: f"{InlineButtonsData.REPLY_SETTING}{banner_type_id}"
+    SET_REPLY = "SET_REPLY_"
+    set_reply = lambda banner_type_id: f"{InlineButtonsData.SET_REPLY}{banner_type_id}"
+    REMOVE_REPLY = "REMOVE_REPLY_"
+    remove_reply = lambda banner_type_id: f"{InlineButtonsData.REMOVE_REPLY}{banner_type_id}"
+    SHOW_REPLY = "SHOW_REPLY_"
+    show_reply = lambda banner_type_id: f"{InlineButtonsData.SHOW_REPLY}{banner_type_id}"
+    Y_REMOVE_REPLY = "Y_REMOVE_REPLY_"
+    y_remove_reply = lambda banner_type_id: f"{InlineButtonsData.Y_REMOVE_REPLY}{banner_type_id}"
+    N_REMOVE_REPLY = "N_REMOVE_REPLY_"
+    n_remove_reply = lambda banner_type_id: f"{InlineButtonsData.N_REMOVE_REPLY}{banner_type_id}"
+
 
 
 class InlineButtonsString:
@@ -54,16 +67,20 @@ class InlineButtonsString:
     SEND_INFO = "🔹 انتقال اطلاعات"
     ADD_NEW_CHANNEL = "➕ افزودن کانال جدید ➕"
     DELETE_CHANNEL = "➖ حذف کانال ➖"
-    banner_type_setting = lambda name: f"🔺 {name}"
-    SET_BANNER_TYPE = "📍 تنظیم بنر"
-    DELETE_BANNER_TYPE = "📍 حذف بنر"
-    SHOW_BANNER_TYPE = "📍 مشاهده بنر"
+    banner_type_setting = lambda name: f"🔺 بنر {name}"
+    reply_setting = lambda name: f"♦️ ریپلای  {name}"
+    SET_BANNER_TYPE = "➕ تنظیم بنر"
+    DELETE_BANNER_TYPE = "➖ حذف بنر"
+    SHOW_BANNER_TYPE = "👀 مشاهده بنر"
     CANCEL_PROCESS = "❌ کنسل کردن ❌"
     YES = "👍 بله"
     NO = "👎 خیر"
     ADD_NEW_ADMIN = "➕ افزودن ادمین"
     REMOVE_ADMIN = "➖ حذف ادمین"
     BACK_TO_ADMIN_MENU = "💎 برگشت به منوی ادمین 💎"
+    SET_REPLY = "➕ افزودن ریپلای"
+    DELETE_REPLY = "➖ حذف ریپلای"
+    SHOW_REPLY = "👀 مشاهده ریپلای"
 
 
 # Button.inline(InlineButtonsString, InlineButtonsData),
@@ -231,3 +248,47 @@ class InlineButtons:
             InlineButtons.BACK_TO_START_MENU
         )
     
+
+    @staticmethod
+    def reply_panel() -> List[Tuple[Button]]:
+        with Session(engine) as session:
+            banners = session.query(BannerType).all()
+
+        buttons = []
+
+        for banner_type in banners:
+            buttons.append(
+                (
+                    Button.inline(InlineButtonsString.reply_setting(banner_type.title), InlineButtonsData.reply_setting(banner_type.id)),
+                ),
+            )
+        
+        buttons.append(InlineButtons.BACK_TO_ADMIN_MENU)
+
+        return buttons
+    
+
+    @staticmethod
+    def reply_panel_setting(banner_type_id: int) -> Tuple[Tuple[Button]]:
+        return (
+            (
+                Button.inline(InlineButtonsString.SET_REPLY, InlineButtonsData.set_reply(banner_type_id)),
+                Button.inline(InlineButtonsString.DELETE_REPLY, InlineButtonsData.remove_reply(banner_type_id)),
+            ),
+            (
+                Button.inline(InlineButtonsString.SHOW_REPLY, InlineButtonsData.show_reply(banner_type_id)),
+            ),
+            InlineButtons.BACK_TO_ADMIN_MENU
+        )
+
+
+    @staticmethod
+    def remove_reply(banner_type_id: int) -> Tuple[Tuple[Button]]:
+
+        return (
+            (
+                Button.inline(InlineButtonsString.YES, InlineButtonsData.y_remove_reply(banner_type_id)),
+                Button.inline(InlineButtonsString.NO, InlineButtonsData.n_remove_reply(banner_type_id)),
+            ),
+            InlineButtons.BACK_TO_ADMIN_MENU
+        )

@@ -18,7 +18,6 @@ class User(Base):
    __tablename__ = "users"
    user_id: Mapped[int] = mapped_column(unique=True)
    is_admin: Mapped[bool] = mapped_column(default=False)
-   is_creator: Mapped[bool] = mapped_column(default=False)
    channels: Mapped[List["Channel"]] = relationship(back_populates="user", cascade="all, delete-orphan")
    banners: Mapped[List["Banner"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -66,11 +65,11 @@ def add_defult_data() -> bool:
         from sqlalchemy.orm import Session
         with Session(engine) as session:
 
-            khale_banner = BannerType(title=f"بنر {BannerTypeEnum.KHALE}")
-            image_banner = BannerType(title=f"بنر {BannerTypeEnum.IMAGE}")
-            shoger_banner = BannerType(title=f"بنر {BannerTypeEnum.SHOGER}")
-            liner_banner = BannerType(title=f"بنر {BannerTypeEnum.LINERY}")
-            last_post_banner = BannerType(title=f"بنر {BannerTypeEnum.LAST_POST}")
+            khale_banner = BannerType(title=BannerTypeEnum.KHALE)
+            image_banner = BannerType(title=BannerTypeEnum.IMAGE)
+            shoger_banner = BannerType(title=BannerTypeEnum.SHOGER)
+            liner_banner = BannerType(title=BannerTypeEnum.LINERY)
+            last_post_banner = BannerType(title=BannerTypeEnum.LAST_POST)
 
             for user in BotConfig.DEFULT_ADMINS_USER_ID:
                 session.add(User(user_id=user, is_admin=True))

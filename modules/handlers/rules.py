@@ -7,7 +7,7 @@ from .step import step_limit #, USER_STEPS_LIST, ADMIN_STEPS_LIST
 
 def is_admin(user_id: int) -> bool:
     with Session(engine) as session:
-        is_admin = session.query(User).filter(and_(User.user_id == int(user_id), or_(User.is_admin == True, User.is_creator == True))).first()
+        is_admin = session.query(User).filter(and_(User.user_id == int(user_id), User.is_admin == True)).first()
     return is_admin
 
 async def user_move_text(event) -> bool:
