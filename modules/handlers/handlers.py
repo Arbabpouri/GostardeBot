@@ -8,6 +8,7 @@ from .app import client
 from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
 from .step import Step, step_limit, BasePermission, GetBannerPermission
 from config import Strings
+from ..enums import BannerTypeEnum
 
 
 class Base(ABC):
@@ -217,11 +218,10 @@ class CallBackQueryHandler(Base):
                 step_limit[int(event.sender_id)] = step
 
             case InlineButtonsData.BANNERS_SETTING:
-                pass
-
-
-            
-
+                await event.edit(
+                    Strings.SELECT,
+                    buttons=InlineButtons.banners_time_setting()
+                )
 
             case InlineButtonsData.REPLY_PANEL:
                 await event.edit(
@@ -229,6 +229,35 @@ class CallBackQueryHandler(Base):
                     buttons=InlineButtons.reply_panel()
                 )
 
+            case InlineButtonsData.LAST_POST_START:
+                step = BasePermission(PART=Step.GET_LAST_POST_START_TIME)
+                step_limit[int(event.sender_id)] = step
+                await event.edit(Strings.ENTER_TIME, buttons=InlineButtons.CANCEL_PROCESS)
+            
+            case InlineButtonsData.LAST_POST_END:
+                step = BasePermission(PART=Step.GET_LAST_POST_END_TIME)
+                step_limit[int(event.sender_id)] = step
+                await event.edit(Strings.ENTER_TIME, buttons=InlineButtons.CANCEL_PROCESS)
+
+            case InlineButtonsData.LAST_POST_EVERY_DAY:
+                await event.edit(Strings.SELECT, buttons=InlineButtons.last_post_every_day_status())
+
+            case InlineButtonsData.LAST_POST_EVERY_DAY_ON | InlineButtonsData.LAST_POST_EVERY_DAY_OFF:
+                with Session(engine) as session:
+                    info = session.query(LastPost).first()
+
+                    if info:
+
+                        info.is_every_day = True if data == InlineButtonsData.LAST_POST_EVERY_DAY_ON else False
+                        session.commit()
+                    
+                    await event.edit(Strings.SELECT, buttons=InlineButtons.last_post_every_day_status())
+
+            case InlineButtonsData.LAST_POST_SPECIFIC_DAY:
+                step = BasePermission(PART=Step.GET_LAST_POST_DAYS)
+                step_limit[int(event.sender_id)] = step
+                await event.edit(Strings.ENTER_DATE, buttons=InlineButtons.CANCEL_PROCESS)
+            
             case data if data.startswith(InlineButtonsData.REPLY_SETTING):
                 banner_type_id = data.replace(InlineButtonsData.REPLY_SETTING, '')
                 await event.edit(
@@ -297,12 +326,51 @@ class CallBackQueryHandler(Base):
                     else:
                         await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
                 
+            case data if data.startswith(InlineButtonsData.BANNERS_TIME_SETTING):
+                banner_type_id = data.replace(InlineButtonsData.BANNERS_TIME_SETTING, '')
 
+                with Session(engine) as session:
+                    banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+
+                    if banner and banner.title != BannerTypeEnum.LAST_POST:
+                        
+                        await event.edit(
+                            Strings.SELECT,
+                            buttons=InlineButtons.banners_reshot_times(banner_type_id)
+                        )
+
+                    else:
+                        
+                        await event.edit(Strings.SELECT, buttons=InlineButtons.LAST_POST_BUTTONS)
             
+            case data if data.startswith(InlineButtonsData.RESHOT):
+                reshot_id = data.replace(InlineButtonsData.RESHOT, '')
+                await event.edit(
+                    Strings.ARE_YOU_SURE,
+                    buttons=InlineButtons.delete_reshot(reshot_id)
+                )
+            
+            case data if data.startswith(InlineButtonsData.Y_DEL_RESHOT):
+                reshot_id = data.replace(InlineButtonsData.Y_DEL_RESHOT, '')
 
+                with Session(engine) as session:
+                    reshot = session.query(Reshot).filter_by(id=reshot_id).first()
 
+                    if reshot:
+                        session.delete(reshot)
+                        session.commit()
+                        await event.answer(Strings.RESHOT_DELETED)
+                    else:
+                        await event.answer(Strings.RESHOT_NOT_FOUND)
+                
+                await event.edit(Strings.SELECT, buttons=InlineButtons.banners_time_setting())
 
-
+            case data if data.startswith(InlineButtonsData.N_DEL_RESHOT):
+                await event.edit(
+                    Strings.BACKED,
+                    buttons=InlineButtons.banners_time_setting()
+                )
+            
 
 class TextHandler(Base):
 
@@ -358,15 +426,31 @@ class GetInformationsHandler(Base):
     async def admin(event: Message) -> None:
 
         add_user(int(event.sender_id))
-        part = step_limit.get(int(event.sender_id)).part
+        part = step_limit.get(int(event.sender_id)).PART
 
         match(part):
 
-            case Step.ADD_NEW_ADMIN:
-                pass
+            case Step.ADD_NEW_ADMIN | Step.REMOVE_ADMIN:
+                
+                
+                user_id = str(event.message.message)
 
-            case Step.REMOVE_ADMIN:
-                pass
+                if user_id.isnumeric():
+
+                    with Session(engine) as session:
+                        user = session.query(User).filter_by(user_id=int(user_id)).first()
+
+                        if user:
+
+                            pass
+
+                        else:
+
+                            pass
+
+                else:
+
+                    pass
 
             case Step.GET_REPLY:
                 pass
@@ -375,4 +459,10 @@ class GetInformationsHandler(Base):
                 pass
 
             case Step.CHANGE_INFO:
+                pass
+
+            case Step.GET_LAST_POST_START_TIME | Step.GET_LAST_POST_END_TIME:
+                pass
+
+            case Step.GET_LAST_POST_DAYS:
                 pass

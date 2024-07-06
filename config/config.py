@@ -1,5 +1,3 @@
-
-
 class BotConfig:
     SESSION_NAME = "BOT"
     API_ID = 12345678

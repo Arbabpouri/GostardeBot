@@ -1,8 +1,8 @@
 from ..database import User, engine
 from .handlers import InlineButtonsData
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_
-from .step import step_limit #, USER_STEPS_LIST, ADMIN_STEPS_LIST
+from sqlalchemy import and_
+from .step import step_limit
 
 
 def is_admin(user_id: int) -> bool:
