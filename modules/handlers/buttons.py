@@ -22,6 +22,10 @@ class InlineButtonsData:
     ADD_NEW_CHANNEL = "ADD_NEW_CHANNEL"
     DELETE_CHANNEL = "DELETE-CHANNEL-"
     CANCEL_PROCESS = "CANCEL_PROCESS"
+    ADD_NEW_ADMIN = "ADD_NEW_ADMIN"
+    REMOVE_ADMIN = "REMOVE_ADMIN"
+    SHOW_ADMINS = "SHOW_ADMINS"
+    BACK_TO_ADMIN_MENU = "BACK_TO_ADMIN_MENU"
     delete_channel = lambda channel_id: f"{InlineButtonsData.DELETE_CHANNEL}{channel_id}"
     BANNER_TYPE_SETTING = "BANNER_TYPE_SETTING-"
     banner_type_setting = lambda banner_type_id: f"{InlineButtonsData.BANNER_TYPE_SETTING}{banner_type_id}"
@@ -57,6 +61,9 @@ class InlineButtonsString:
     CANCEL_PROCESS = "❌ کنسل کردن ❌"
     YES = "👍 بله"
     NO = "👎 خیر"
+    ADD_NEW_ADMIN = "➕ افزودن ادمین"
+    REMOVE_ADMIN = "➖ حذف ادمین"
+    BACK_TO_ADMIN_MENU = "💎 برگشت به منوی ادمین 💎"
 
 
 # Button.inline(InlineButtonsString, InlineButtonsData),
@@ -64,7 +71,11 @@ class InlineButtonsString:
 class InlineButtons:
 
     BACK_TO_START_MENU = (
-        Button.inline(InlineButtonsString.BACK_TO_START_MENU, InlineButtonsData.BACK_TO_START_MENU),        
+        Button.inline(InlineButtonsString.BACK_TO_START_MENU, InlineButtonsData.BACK_TO_START_MENU),
+    )
+
+    BACK_TO_ADMIN_MENU = (
+        Button.inline(InlineButtonsString.BACK_TO_ADMIN_MENU, InlineButtonsData.BACK_TO_ADMIN_MENU),
     )
 
     START_MENU = (
@@ -95,6 +106,14 @@ class InlineButtons:
 
     CANCEL_PROCESS = (
         Button.inline(InlineButtonsString.CANCEL_PROCESS, InlineButtonsData.CANCEL_PROCESS),
+    )
+
+    ADMIN_SETTING_PANEL = (
+        (
+            Button.inline(InlineButtonsString.ADD_NEW_ADMIN, InlineButtonsData.ADD_NEW_ADMIN),
+            Button.inline(InlineButtonsString.REMOVE_ADMIN, InlineButtonsData.REMOVE_ADMIN),
+        ),
+        BACK_TO_ADMIN_MENU
     )
 
     @staticmethod
@@ -203,9 +222,12 @@ class InlineButtons:
 
 
     @staticmethod
-    def delete_banner_type_yn(banner_type_id: int) -> Tuple[Button]:
+    def delete_banner_type_yn(banner_type_id: int) -> Tuple[Tuple[Button]]:
         return (
-            Button.inline(InlineButtonsString.YES, InlineButtonsData.delete_banner_type_y(banner_type_id)),
-            Button.inline(InlineButtonsString.NO, InlineButtonsData.delete_banner_type_n(banner_type_id)),
+            (
+                Button.inline(InlineButtonsString.YES, InlineButtonsData.delete_banner_type_y(banner_type_id)),
+                Button.inline(InlineButtonsString.NO, InlineButtonsData.delete_banner_type_n(banner_type_id)),
+            ),
+            InlineButtons.BACK_TO_START_MENU
         )
     

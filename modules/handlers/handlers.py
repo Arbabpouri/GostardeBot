@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from telethon.events import CallbackQuery
 from telethon.custom import Message
 from sqlalchemy.orm import Session
+from sqlalchemy import and_
 from ..database import *
 from .app import client
 from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
@@ -85,13 +86,25 @@ class CallBackQueryHandler(Base):
                 case data if data.startswith(InlineButtonsData.SHOW_BANNER_TYPE):
                     banner_type_id = str(data).replace(InlineButtonsData.BANNER_TYPE_SETTING, '')
                     with Session(engine) as session:
-                        banner = session.query(User).join(Banner).join(BannerType).filter_by(user_id=int(event.sender_id), banner_type_id=banner_type_id).first()
+                        banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == banner_type_id)).first()
+
+                        if banner:
+                            
+                            message = await client.get_messages(BotConfig.BANNERS_CHANNEL_ID, ids=banner.banner_id)
+
+                            if message:
+                                await client.send_message(event.chat_id, message)
+                            else:
+                                await event.answer(Strings.BANNER_NOT_FOUND, alert=True)
+                            
+                        else:
+                            await event.answer(Strings.BANNER_NOT_FOUND, alert=True)
                 
                 case data if data.startswith(InlineButtonsData.SET_BANNER_TYPE):
                     banner_type_id = str(data).replace(InlineButtonsData.SET_BANNER_TYPE, '')
 
                     with Session(engine) as session:
-                        banner = session.query(User).join(Banner).join(BannerType).filter_by(user_id=int(event.sender_id), banner_type_id=banner_type_id).first()
+                        banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == banner_type_id)).first()
                         if banner:
                             session.delete(banner)
                     
@@ -105,17 +118,28 @@ class CallBackQueryHandler(Base):
                         
                 case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE):
                     banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE, '')
+                    await event.edit(
+                        Strings.ARE_YOU_SURE,
+                        buttons=InlineButtons.delete_banner_type_yn(banner_type_id)
+                    )
                            
                 case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE_Y):
                     banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE_Y, '')
                     with Session(engine) as session:
-                        banner = session.query(User).join(Banner).join(BannerType).filter_by(user_id=int(event.sender_id), banner_type_id=banner_type_id).first()
+                        banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == banner_type_id)).first()
                     
-                    if banner:
-                        pass
+                        if banner:
+                            session.delete(banner)
+                            session.commit()
+                            await event.answer(Strings.BANNER_DELETED, alert=True)
+                            await event.edit(
+                                Strings.BANNER_DELETED,
+                                buttons=InlineButtons.banner_type_setting(banner_type_id)
+                            )
 
-                    else:
-                        pass
+                        else:
+                            
+                            await event.answer(Strings.BANNER_NOT_FOUND, alert=True)
                 
                 case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE_N):
                     banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE_N, '')
@@ -136,9 +160,68 @@ class CallBackQueryHandler(Base):
         add_user(int(event.sender_id))
 
         match(data):
-            
-            case 1:
+
+            case InlineButtonsData.BACK_TO_ADMIN_MENU:
+                await event.edit(
+                    Strings.BACKED,
+                    buttons=InlineButtons.ADMIN_PANEL
+                )
+
+            case InlineButtonsData.ADVANCED_STATS:
+                with Session(engine) as session:
+                    users = session.query(User).count()
+                    channels = session.query(Channel).count()
+
+                await event.answer(
+                    Strings.advanced_stats(users_num=users, channels_num=channels),
+                    alert=True
+                )
+
+            case InlineButtonsData.USER_STATS:
                 pass
+
+            case InlineButtonsData.ADMIN_PANEL:
+                await event.edit(
+                    Strings.ADMIN_SETTING_PANEL,
+                    buttons=InlineButtons.ADMIN_SETTING_PANEL
+                )
+
+            case InlineButtonsData.ADD_NEW_ADMIN:
+                await event.edit(
+                    Strings.ENTER_USER_ID,
+                    buttons=InlineButtons.CANCEL_PROCESS
+                )
+
+                step = BasePermission(PART=Step.ADD_NEW_ADMIN)
+                step_limit[int(event.sender_id)] = step
+
+            case InlineButtonsData.REMOVE_ADMIN:
+                await event.edit(
+                    Strings.ENTER_USER_ID,
+                    buttons=InlineButtons.CANCEL_PROCESS
+                )
+
+                step = BasePermission(PART=Step.REMOVE_ADMIN)
+                step_limit[int(event.sender_id)] = step
+
+            case InlineButtonsData.SHOW_ADMINS:
+                pass
+
+            case InlineButtonsData.SEND_INFO:
+                pass
+
+            case InlineButtonsData.REPLY_PANEL:
+                pass
+
+            case InlineButtonsData.BANNERS_SETTING:
+                pass
+
+            case InlineButtonsData.PIN_PANEL:
+                await event.answer(Strings.SOON)
+
+
+
+
 
 
 class TextHandler(Base):
