@@ -2,8 +2,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy import String, ForeignKey, Time, Date
 from sqlalchemy import create_engine
 from typing import List
-from config import BotConfig
-from ..enums import BannerTypeEnum
+from config.config import BotConfig
+from modules.enums import BannerTypeEnum
 
 
 
@@ -54,7 +54,7 @@ class LastPost(Base):
 
 
 class Days(Base):
-    __tablename__ = ""
+    __tablename__ = "days"
     date: Mapped[Date] = mapped_column(Date)
     last_post_id: Mapped[int] = mapped_column(ForeignKey("last_post.id"))
     last_post: Mapped["LastPost"] = relationship(back_populates="days_date")
@@ -66,39 +66,3 @@ class Channel(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     user: Mapped["User"] = relationship(back_populates="channels")
 
-
-def create_table() -> bool:
-    try:
-        Base.metadata.create_all(bind=engine)
-        
-        return True
-    except Exception as e:
-        print(e)
-        return False
-
-import datetime
-
-def add_defult_data() -> bool:
-    try:
-        from sqlalchemy.orm import Session
-        with Session(engine) as session:
-
-            khale_banner = BannerType(title=BannerTypeEnum.KHALE)
-            image_banner = BannerType(title=BannerTypeEnum.IMAGE)
-            shoger_banner = BannerType(title=BannerTypeEnum.SHOGER)
-            liner_banner = BannerType(title=BannerTypeEnum.LINERY)
-            last_post_banner = BannerType(title=BannerTypeEnum.LAST_POST)
-            last_post = LastPost()
-
-            for user in BotConfig.DEFULT_ADMINS_USER_ID:
-                session.add(User(user_id=user, is_admin=True))
-
-            session.add_all((khale_banner, image_banner, shoger_banner, liner_banner, last_post_banner, last_post))
-
-            session.commit()
-            
-
-        return True
-    except Exception as e:
-        print(e)
-        return False

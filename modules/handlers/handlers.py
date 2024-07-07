@@ -1,8 +1,10 @@
 from abc import ABC, abstractmethod
 from telethon.events import CallbackQuery
+from telethon.types import PeerChannel
 from telethon.custom import Message
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
+from datetime import datetime, time, date
 from ..database import *
 from .app import client
 from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
@@ -32,6 +34,10 @@ def add_user(user_id: int):
             session.add(user)
             session.commit()
 
+def del_step(user_id: int) -> None:
+    if int(user_id) in step_limit:
+        del step_limit[int(user_id)]
+
 
 class CallBackQueryHandler(Base):
 
@@ -47,8 +53,7 @@ class CallBackQueryHandler(Base):
                         Strings.PROCESS_CANCELED,
                         buttons=InlineButtons.START_MENU
                     )
-                    if step_limit.get(int(event.sender_id)):
-                        del step_limit[int(event.sender_id)]
+                    del_step(event.sender_id)
 
                 case InlineButtonsData.CHANNEL_SETTING:
                     await event.edit(
@@ -380,12 +385,9 @@ class TextHandler(Base):
 
         match(str(event.message.message)):
             
-            case "/start":
+            case "/start":                
 
-                
-
-                if step_limit.get(int(event.sender_id)):
-                    del step_limit[int(event.sender_id)]
+                del_step(event.sender_id)
 
                 await client.send_message(
                     event.chat_id,
@@ -401,6 +403,8 @@ class TextHandler(Base):
 
             case "/admin" | "/panel":
 
+                del_step(event.sender_id)
+
                 await client.send_message(
                     entity=event.chat_id,
                     message=Strings.ADMIN_PANEL,
@@ -413,56 +417,194 @@ class GetInformationsHandler(Base):
     async def user(event: Message) -> None:
 
         add_user(int(event.sender_id))
-        part = step_limit.get(int(event.sender_id)).part
+        info = step_limit.get(int(event.sender_id))
 
-        match(part):
+        match(info.PART):
 
             case Step.ADD_NEW_CHANNEL:
-                pass
+                print(event)
+                print(event.fwd_from)
 
             case Step.GET_BANNER:
-                pass
+
+                try:
+                    message = await client.send_message(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), event.message)
+
+                    with Session(engine) as session:
+                        banner = session.query(Banner).join(User).filter(and_(User.user_id == int(event.sender_id), BannerType.id == info.BANNER_TYPE_ID)).first()
+                        banner.banner_id = message.id
+                        session.commit()
+                    
+                    await event.reply(Strings.BANNER_ADDED, buttons=InlineButtons.banner_panel())
+                    del_step(event.sender_id)
+
+                except Exception:
+                    await event.reply(Strings.ERROR, buttons=InlineButtons.banner_panel())
             
     async def admin(event: Message) -> None:
 
         add_user(int(event.sender_id))
-        part = step_limit.get(int(event.sender_id)).PART
+        info = step_limit.get(int(event.sender_id))
 
-        match(part):
+        match(info.PART):
 
             case Step.ADD_NEW_ADMIN | Step.REMOVE_ADMIN:
                 
-                
                 user_id = str(event.message.message)
 
-                if user_id.isnumeric():
+                if user_id == str(event.sender_id):
+                    await event.reply(Strings.NO_YOU)
+
+                elif user_id == str(BotConfig.CREATOR_USER_ID):
+                    await event.reply(Strings.IS_CREATOR)
+
+                elif user_id.isnumeric():
 
                     with Session(engine) as session:
                         user = session.query(User).filter_by(user_id=int(user_id)).first()
 
                         if user:
 
-                            pass
+                            if user.is_admin:
+
+                                if info.PART == Step.ADD_NEW_ADMIN:
+                                    await event.reply(Strings.USER_EXIST)
+                                else:
+                                    user.is_admin = False
+                                    session.commit()
+                                    await event.reply(Strings.ADMIN_REMOVED, buttons=InlineButtons.ADMIN_SETTING_PANEL)
+                                    del_step(event.sender_id)
+                            else:
+
+                                if info.PART == Step.ADD_NEW_ADMIN:
+                                    user.is_admin = True
+                                    session.commit()
+                                    await event.reply(Strings.ADMIN_ADDED, buttons=InlineButtons.ADMIN_SETTING_PANEL)
+                                    del_step(event.sender_id)
+                                else:
+                                    await event.reply(Strings.USER_NOT_EXIST)
+
+                        else:
+                            await event.reply(Strings.PLEASE_START_BOT)
+                else:
+
+                    await event.reply(Strings.ENTER_NUMBER)
+
+            case Step.GET_REPLY:
+                
+                try:
+                    message = await client.send_message(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), event.message)
+
+                    with Session(engine) as session:
+                        banner_type = session.query(BannerType).filter_by(id=info.BANNER_TYPE_ID).first()
+                        banner_type.reply = message.id
+                        session.commit()
+                    
+                    await event.reply(Strings.REPLY_ADDED, buttons=InlineButtons.reply_panel())
+                    del_step(event.sender_id)
+                except Exception:
+                    await event.reply(Strings.ERROR, buttons=InlineButtons.reply_panel())
+
+            case Step.USER_STATS:
+                
+                user_id = str(event.message.message)
+
+                if user_id.isnumeric():
+                    
+                    with Session(engine) as session:
+                        user = session.query(User).filter_by(user_id=int(event.sender_id)).first()
+
+                        if user:
+
+                            buttons = (InlineButtons.channels_buttons(user.user_id), InlineButtons.BACK_TO_ADMIN_MENU)
+                            await event.reply(Strings.SELECT, buttons=buttons)
+                            del_step(event.sender_id)
 
                         else:
 
-                            pass
+                            await event.reply(Strings.USER_NOT_EXIST)
 
                 else:
-
-                    pass
-
-            case Step.GET_REPLY:
-                pass
-
-            case Step.USER_STATS:
-                pass
-
+                    await event.reply(Strings.ENTER_NUMBER)
+                    
             case Step.CHANGE_INFO:
-                pass
+                
+                users = str(event.message.message).split(':')
+
+                if users.__len__() == 2:
+                    user_old, user_new = users
+
+                    with Session(engine) as session:
+                        user_old_q = session.query(User).filter_by(user_id=int(user_old)).first()
+                        user_new_q = session.query(User).filter_by(user_id=int(user_new)).first()
+
+                        if user_old_q:
+                            
+                            if user_new_q:
+                                session.delete(user_new_q)
+                                session.commit()
+
+                            user_old_q.user_id = int(user_new)
+                            session.add(User(user_id=int(user_old)))
+                            session.commit()
+
+                            del_step(event.sender_id)
+
+                            await event.reply(Strings.USER_CHANGED, buttons=InlineButtons.ADMIN_PANEL)
+
+                        else:
+
+                            await event.reply(Strings.USER_NOT_EXIST)
+                else:
+
+                    await event.reply(Strings.CHANGE_INFO)
 
             case Step.GET_LAST_POST_START_TIME | Step.GET_LAST_POST_END_TIME:
-                pass
+
+                try:
+                    my_time = datetime.strptime(str(event.message.message), "%H:%M")
+                    my_time = time(hour=my_time.hour, minute=my_time.minute)
+
+                    with Session(engine) as session:
+
+                        last_post = session.query(LastPost).first()
+
+                        if info.PART == Step.GET_LAST_POST_START_TIME:
+                            last_post.start_time = my_time
+                        else:
+                            last_post.end_time = my_time
+                        
+                        session.commit()
+                    
+                    del_step(event.sender_id)
+                    await event.reply(Strings.TIME_CHANGED, buttons=InlineButtons.LAST_POST_BUTTONS)
+
+                except Exception as e:
+                    await event.reply(Strings.ENTER_TIME)
 
             case Step.GET_LAST_POST_DAYS:
-                pass
+
+                dates = str(event.message.message).split('\n')
+                my_dates = list()
+                
+                for i in range(0, len(dates)):
+                    
+                    try:
+
+                        my_date = datetime.strptime(str(dates[i]), "%Y/%m/%d")
+                        my_date = date(my_date.year, my_date.month, my_date.day)
+                        
+                        my_dates.append(my_date)
+
+                    except Exception as e:
+                        await event.reply(Strings.ENTER_DATE)
+                
+                with Session(engine) as session:
+                    last_post = session.query(LastPost).first()
+                    for i in my_dates:
+                        print(i)
+                        session.add(Days(date=i, last_post_id=last_post.id))
+                    session.commit()
+                
+                del_step(event.sender_id)
+                await event.reply(Strings.DAYS_ADDED, buttons=InlineButtons.ADMIN_PANEL)

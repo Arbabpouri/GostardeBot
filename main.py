@@ -1,7 +1,19 @@
 from sys import argv
 from telethon.events import NewMessage, CallbackQuery
-from modules import client, engine, Base, create_table, rules, add_defult_data
-from modules import TextHandler, CallBackQueryHandler, GetInformationsHandler
+from modules import (
+    client,
+    engine, 
+    Base, 
+    rules, 
+    BannerType, 
+    LastPost, 
+    BannerTypeEnum, 
+    BotConfig, 
+    User, 
+    TextHandler, 
+    CallBackQueryHandler,
+    GetInformationsHandler
+)
 
 
 
@@ -19,20 +31,42 @@ def main() -> None:
     client.run_until_disconnected()
 
 
+def create_table() -> None:
+
+    # try:
+        Base.metadata.create_all(bind=engine)
+    # except Exception as e:
+        # print(e)
+
+
+def add_defult_data() -> None:
+
+    try:
+        from sqlalchemy.orm import Session
+        with Session(engine) as session:
+
+            khale_banner = BannerType(title=BannerTypeEnum.KHALE)
+            image_banner = BannerType(title=BannerTypeEnum.IMAGE)
+            shoger_banner = BannerType(title=BannerTypeEnum.SHOGER)
+            liner_banner = BannerType(title=BannerTypeEnum.LINERY)
+            last_post_banner = BannerType(title=BannerTypeEnum.LAST_POST)
+            last_post = LastPost()
+
+            for user in BotConfig.DEFULT_ADMINS_USER_ID:
+                session.add(User(user_id=user, is_admin=True))
+
+            session.add_all((khale_banner, image_banner, shoger_banner, liner_banner, last_post_banner, last_post))
+            session.commit()
+
+    except Exception as e:
+        print(e)
+
+
 if __name__ == "__main__":
 
-    
-
-    if argv.__len__() <= 1 or argv[1] == "run-bot":
-        main()
-
-    elif argv[1] == "create-table":
-        create_table()
-    
-    elif argv[1] == "defult-data":
-
-        add_defult_data()
-    
+    if argv.__len__() <= 1 or argv[1] == "run-bot": main()
+    elif argv[1] == "create-table": create_table()
+    elif argv[1] == "defult-data": add_defult_data()
     else:
         print(
             "error in send arg , args must be : \n"
