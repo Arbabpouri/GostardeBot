@@ -1,12 +1,13 @@
 
 from telethon import Button
 from telethon.tl.functions.channels import GetFullChannelRequest
-from telethon.types import PeerChannel
+from telethon.types import PeerChannel, PeerUser
+from telethon.errors.rpcerrorlist import ChannelPrivateError
 from typing import List, Tuple
 from ..database import Channel, User, engine, BannerType, Reshot, LastPost
 from sqlalchemy.orm import Session
 from .app import client
-
+from config import Strings
 
 
 class InlineButtonsData:
@@ -245,14 +246,31 @@ class InlineButtons:
                                 Button.inline(InlineButtonsString.DELETE_CHANNEL, InlineButtonsData.delete_channel(channel.channel_id)),
                             )
                         )
+
+                        channel.channel_name = channel_info.chats[0].title
+                        channel.channel_url = channel_info.full_chat.exported_invite.link
+                        session.commit()
                     
                     else:
+
                         session.delete(channel)
-                        await client.send_message()
-                except Exception as e:
+                        try:
+                            await client.send_message(PeerUser(int(user_id)), Strings.bot_not_admin(channel_info.chats[0].title, f"@{channel_info.chats[0].username}"))
+                        except Exception as e: 
+                            print(e)
+
+                except ChannelPrivateError as e:
                     print(e)
                     session.delete(channel)
-                    await client.send_message()
+                    await client.send_message(
+                        PeerUser(int(user_id)), 
+                        Strings.bot_not_admin(channel.channel_name, channel.channel_url)
+                    )
+                
+                except Exception as e:
+                    print(e)
+            
+            session.commit()
         
         return channels
 

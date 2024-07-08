@@ -42,12 +42,14 @@ def del_step(user_id: int) -> None:
         del step_limit[int(user_id)]
 
 async def add_channel(event, channel: int) -> bool:
-     with Session(engine) as session:
+          
+    with Session(engine) as session:
 
         user = session.query(User).filter_by(user_id=int(event.sender.id)).first()
         channel_check = session.query(Channel).filter_by(channel_id=int(channel.id)).first()
+        channel_info = await client(GetFullChannelRequest(PeerChannel(int(channel.id))))
         if not channel_check:
-            add_channel = Channel(channel_id=int(channel.id), user_id=user.id)
+            add_channel = Channel(channel_id=int(channel.id), user_id=user.id, channel_name=channel.title, channel_url=channel_info.full_chat.exported_invite.link)
             session.add(add_channel)
             session.commit()
             await event.reply(Strings.CHANNEL_ADDED, buttons=await InlineButtons.channel_setting(event.sender_id))
@@ -55,8 +57,6 @@ async def add_channel(event, channel: int) -> bool:
         else:
             await event.reply(Strings.CHANNEL_ALREADY_EXIST)
 
-async def check_channels(user_id: int) -> None:
-    pass
 
 class CallBackQueryHandler(Base):
 
@@ -451,7 +451,6 @@ class GetInformationsHandler(Base):
 
             case Step.ADD_NEW_CHANNEL:
 
-                
                 if event.forward and (isinstance((channel := await event.forward.get_chat()), ChannelInstance)):
                     try:
                         if channel.admin_rights:
@@ -683,5 +682,114 @@ class GetInformationsHandler(Base):
                     await event.reply(Strings.DAYS_ADDED, buttons=InlineButtons.ADMIN_PANEL)
 
 
-async def cron():
-    pass
+async def cron() -> None:
+
+    t = jalali.now().time()
+    d = jalali.now().date()
+    t.second = 0
+
+    with Session(engine) as session:
+
+        # region banners without last post banner
+        reshots = session.query(Reshot).all()
+
+        for reshot in reshots:
+
+            if 0 <= t - reshot <= 1:
+
+                banners = session.query(Banner).filter_by(banner_type_id=reshot.banner_type_id)
+
+                for banner in banners:
+
+                    for channel in banner.user.channels:
+
+                        post = session.query(Post).join(BannerType).filter(
+                            and_(Post.channel_id == channel.id, BannerType.id == reshot.banner_type_id, Banner.id == banner.id)
+                        ).first()
+
+                        if post:
+                            try:
+                                await client.delete_messages(entity=PeerChannel(post.channel_id), message_ids=post.post_id)
+                            except: pass
+                            if post.reply_id is not None:
+                                try:
+                                    await client.delete_messages(entity=PeerChannel(post.channel_id), message_ids=post.reply_id)
+                                except: pass
+                            
+                            session.delete(post)
+                            session.commit()
+                            
+                        try:
+
+                            my_banner = await client.get_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), ids=banner.banner_id)
+
+                            if my_banner:
+                                try:
+                                    message_sended = await client.send_message(
+                                        entity=PeerChannel(channel.channel_id),
+                                        message=my_banner
+                                    )
+                                    reply = None
+                                    if banner.banner_type.title == BannerTypeEnum.KHALE and banner.banner_type.reply:
+                                        reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
+                                        reply = await client.send_message(PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
+
+                                    post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
+                                    session.add(post)
+                                    session.commit()
+                                except Exception as e:
+                                    print(e)
+                        
+                        except Exception as e:
+                            print(e)
+        # endregion
+
+        # region last post banner
+        
+        last_post = session.query(LastPost).first()
+
+        if (last_post.is_every_day or d in last_post.days_date) and (0 <= t - last_post.start_time <= 1):
+
+            banners = session.query(Banner).join(BannerType).filter(and_(BannerType.title == BannerTypeEnum.LAST_POST, Banner.banner_id == True)).all()
+            
+            for banner in banners:
+
+                for channel in banner.user.channels:
+
+                    channel.is_lock = True
+
+                    session.commit()
+
+                    try:
+
+                        my_banner = await client.get_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), ids=banner.banner_id)
+
+                        if my_banner:
+
+                            try:
+                                message_sended = await client.send_message(PeerChannel(channel.channel_id), message=my_banner)
+                                post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
+                                session.add(post)
+                                session.commit()
+
+                            except Exception as e:
+
+                                print(e)
+
+                    except Exception as e:
+                        print(e)
+
+        if 0 <= t - last_post.end_time <= 1:
+            last_post_banner_type = session.query(BannerType).filter_by(title=BannerTypeEnum.LAST_POST).first()
+            posts = session.query(Post).join(BannerType).filter(BannerType.id == last_post_banner_type.id).all()
+
+            for post in posts:
+
+                try:
+                    await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
+                    post.channel.is_lock = False
+                    session.commit()
+                except Exception as e:
+                    print(e)
+
+        # endregion

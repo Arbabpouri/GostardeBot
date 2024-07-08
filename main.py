@@ -1,5 +1,6 @@
 from sys import argv
 from telethon.events import NewMessage, CallbackQuery
+from aiocron import crontab
 from modules import (
     client,
     engine, 
@@ -12,7 +13,8 @@ from modules import (
     User, 
     TextHandler, 
     CallBackQueryHandler,
-    GetInformationsHandler
+    GetInformationsHandler,
+    cron
 )
 
 
@@ -25,6 +27,7 @@ def main() -> None:
     client.add_event_handler(callback=CallBackQueryHandler.admin, event=CallbackQuery(func=rules.admin_move_inline))
     client.add_event_handler(callback=GetInformationsHandler.user, event=NewMessage(func=rules.get_informations_user))
     client.add_event_handler(callback=GetInformationsHandler.admin, event=NewMessage(func=rules.get_informations_admin))
+    crontab(spec = "* * * * *", func=cron)
 
     print("Handler Created\nBot running successfully")
 

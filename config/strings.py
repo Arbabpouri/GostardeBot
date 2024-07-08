@@ -75,4 +75,12 @@ class Strings:
             f"👨‍💼👩‍💼 تعداد کاربران : {users_num}\n"
             f"📡 تعداد کانال های ثبت شده : {channels_num}"
         )
+    
+    @staticmethod
+    def bot_not_admin(channel_name: str, channel_url: str) -> str:
+        return (
+            "👥 سلام دوست عزیز, کانال با لینک و نام زیر ربات را عزل کرده است\n\n"
+            f"📍 Name : {channel_name}\n"
+            f"📍 Url : {channel_url}"
+        )
         

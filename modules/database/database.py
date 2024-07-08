@@ -1,9 +1,12 @@
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy import String, ForeignKey, Time, Date
+from jdatetime import datetime as jalali
 from sqlalchemy import create_engine
 from typing import List
 from config.config import BotConfig
 from modules.enums import BannerTypeEnum
+
+import jdatetime
 
 
 
@@ -43,6 +46,7 @@ class Banner(Base):
     banner_type: Mapped["BannerType"] = relationship(back_populates="banners")
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     user: Mapped["User"] = relationship(back_populates="banners")
+    posts: Mapped[List["Post"]] = relationship(back_populates="banner", cascade="all, delete-orphan")
 
 
 class LastPost(Base):
@@ -63,6 +67,21 @@ class Days(Base):
 class Channel(Base):
     __tablename__ = "channels"
     channel_id: Mapped[int] = mapped_column(unique=True)
+    channel_name: Mapped[str] = mapped_column(String(300))
+    channel_url: Mapped[str] = mapped_column(String(350))
+    is_lock: Mapped[bool] = mapped_column(default=False)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     user: Mapped["User"] = relationship(back_populates="channels")
+    posts: Mapped[List["Post"]] = relationship(back_populates="channel", cascade="all, delete-orphan")
+
+
+class Post(Base):
+    __tablename__ = "posts"
+    post_id: Mapped[int]
+    reply_id: Mapped[int] = mapped_column(nullable=True)
+    send_time: Mapped[Time] = mapped_column(Time, default=jalali.now().time())
+    channel_id: Mapped[int] = mapped_column(ForeignKey("channels.id"))
+    channel: Mapped["Channel"] = relationship(back_populates="posts")
+    banner_id: Mapped[int] = mapped_column(ForeignKey("banners.id"))
+    banner: Mapped["Banner"] = relationship(back_populates="posts")
 
