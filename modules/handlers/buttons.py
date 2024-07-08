@@ -5,6 +5,7 @@ from telethon.types import PeerChannel
 from typing import List, Tuple
 from ..database import Channel, User, engine, BannerType, Reshot, LastPost
 from sqlalchemy.orm import Session
+from .app import client
 
 
 
@@ -29,8 +30,8 @@ class InlineButtonsData:
     BANNER_TYPE_SETTING = "BANNER_TYPE-SETTING_"
     SET_BANNER_TYPE = "SET_BANNER_TYPE_"
     DELETE_BANNER_TYPE = "DELETE_BANNER_TYPE_"
-    DELETE_BANNER_TYPE_N = "DELETE_BANNER_TYPE_N_"
-    DELETE_BANNER_TYPE_Y = "DELETE_BANNER_TYPE_Y_"
+    N_DELETE_BANNER_TYPE = "N_DELETE_BANNER_TYPE"
+    Y_DELETE_BANNER_TYPE = "Y_DELETE_BANNER_TYPE"
     SHOW_BANNER_TYPE = "SHOW_BANNER_TYPE_"
     REPLY_SETTING = "REPLY_SETTING_"
     SET_REPLY = "SET_REPLY_"
@@ -54,8 +55,8 @@ class InlineButtonsData:
     banner_type_setting = lambda banner_type_id: f"{InlineButtonsData.BANNER_TYPE_SETTING}{banner_type_id}"
     set_banner_type = lambda banner_type_id: f"{InlineButtonsData.SET_BANNER_TYPE}{banner_type_id}"
     delete_banner_type = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE}{banner_type_id}"
-    delete_banner_type_n = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE_N}{banner_type_id}"
-    delete_banner_type_y = lambda banner_type_id: f"{InlineButtonsData.DELETE_BANNER_TYPE_Y}{banner_type_id}"
+    n_delete_banner_type = lambda banner_type_id: f"{InlineButtonsData.N_DELETE_BANNER_TYPE}{banner_type_id}"
+    y_delete_banner_type = lambda banner_type_id: f"{InlineButtonsData.Y_DELETE_BANNER_TYPE}{banner_type_id}"
     show_banner_type = lambda banner_type_id: f"{InlineButtonsData.SHOW_BANNER_TYPE}{banner_type_id}"
     reply_setting = lambda banner_type_id: f"{InlineButtonsData.REPLY_SETTING}{banner_type_id}"
     set_reply = lambda banner_type_id: f"{InlineButtonsData.SET_REPLY}{banner_type_id}"
@@ -227,30 +228,34 @@ class InlineButtons:
         return buttons
     
     @staticmethod
-    def channels_buttons(user_id: int) -> List[Tuple[Button]]:
+    async def channels_buttons(user_id: int) -> List[Tuple[Button]]:
         with Session(engine) as session:
             user = session.query(User).filter_by(user_id=int(user_id)).first()
                 
             channels = []
             user_channels = user.channels
             for channel in user_channels:
-                channel_info = GetFullChannelRequest(PeerChannel(channel.channel_id))
-                print(channel_info)
-                # channels.append(
-                #     (
-                #         Button.url(channel_info, "url"),
-                #         Button.inline(InlineButtonsString.DELETE_CHANNEL, InlineButtonsData.delete_channel(channel.channel_id))
-                #     )
+                channel_info = await client(GetFullChannelRequest(PeerChannel(channel.channel_id)))
+                if channel_info.chats[0].admin_rights:
 
-                # )
+                    channels.append(
+                        (
+                            Button.url(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link),
+                            Button.inline(InlineButtonsString.DELETE_CHANNEL, InlineButtonsData.delete_channel(channel.channel_id)),
+                        )
+                    )
+                
+                else:
+                    session.delete(channel)
+                    await client.send_message()
         
         return channels
 
     @staticmethod
-    def channel_setting(user_id: int) -> Tuple[Tuple[Button]]:
+    async def channel_setting(user_id: int) -> Tuple[List[Button]]:
 
         buttons = (
-            InlineButtons.channels_buttons(user_id),
+            *await InlineButtons.channels_buttons(user_id),
             (
                 Button.inline(InlineButtonsString.ADD_NEW_CHANNEL, InlineButtonsData.ADD_NEW_CHANNEL),
             ),
@@ -278,8 +283,8 @@ class InlineButtons:
     def delete_banner_type_yn(banner_type_id: int) -> Tuple[Tuple[Button]]:
         return (
             (
-                Button.inline(InlineButtonsString.YES, InlineButtonsData.delete_banner_type_y(banner_type_id)),
-                Button.inline(InlineButtonsString.NO, InlineButtonsData.delete_banner_type_n(banner_type_id)),
+                Button.inline(InlineButtonsString.YES, InlineButtonsData.y_delete_banner_type(banner_type_id)),
+                Button.inline(InlineButtonsString.NO, InlineButtonsData.n_delete_banner_type(banner_type_id)),
             ),
             InlineButtons.BACK_TO_START_MENU
         )

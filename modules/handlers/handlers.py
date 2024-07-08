@@ -1,17 +1,19 @@
 from abc import ABC, abstractmethod
 from telethon.events import CallbackQuery
 from telethon.types import PeerChannel
+from telethon.types import Channel as ChannelInstance, InputPeerChannel
+from telethon.tl.functions.channels import GetFullChannelRequest
 from telethon.custom import Message
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from datetime import datetime, time, date
+from re import match
 from ..database import *
 from .app import client
 from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
 from .step import Step, step_limit, BasePermission, GetBannerPermission
 from config import Strings
 from ..enums import BannerTypeEnum
-
 
 class Base(ABC):
     
@@ -38,6 +40,22 @@ def del_step(user_id: int) -> None:
     if int(user_id) in step_limit:
         del step_limit[int(user_id)]
 
+async def add_channel(event, channel: int) -> bool:
+     with Session(engine) as session:
+
+        user = session.query(User).filter_by(user_id=int(event.sender.id)).first()
+        channel_check = session.query(Channel).filter_by(channel_id=int(channel.id)).first()
+        if not channel_check:
+            add_channel = Channel(channel_id=int(channel.id), user_id=user.id)
+            session.add(add_channel)
+            session.commit()
+            await event.reply(Strings.CHANNEL_ADDED, buttons=await InlineButtons.channel_setting(event.sender_id))
+            del_step(event.sender_id)
+        else:
+            await event.reply(Strings.CHANNEL_ALREADY_EXIST)
+
+async def check_channels(user_id: int) -> None:
+    pass
 
 class CallBackQueryHandler(Base):
 
@@ -58,7 +76,7 @@ class CallBackQueryHandler(Base):
                 case InlineButtonsData.CHANNEL_SETTING:
                     await event.edit(
                         Strings.CHANNEL_SETTING,
-                        buttons=InlineButtons.channel_setting(event.sender_id)
+                        buttons=await InlineButtons.channel_setting(event.sender_id)
                     )
                 
                 case InlineButtonsData.ADD_NEW_CHANNEL:
@@ -90,13 +108,13 @@ class CallBackQueryHandler(Base):
                     )
 
                 case data if data.startswith(InlineButtonsData.SHOW_BANNER_TYPE):
-                    banner_type_id = str(data).replace(InlineButtonsData.BANNER_TYPE_SETTING, '')
+                    banner_type_id = str(data).replace(InlineButtonsData.SHOW_BANNER_TYPE, '')
                     with Session(engine) as session:
                         banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == banner_type_id)).first()
 
                         if banner:
                             
-                            message = await client.get_messages(BotConfig.BANNERS_CHANNEL_ID, ids=banner.banner_id)
+                            message = await client.get_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), ids=banner.banner_id)
 
                             if message:
                                 await client.send_message(event.chat_id, message)
@@ -129,8 +147,8 @@ class CallBackQueryHandler(Base):
                         buttons=InlineButtons.delete_banner_type_yn(banner_type_id)
                     )
                            
-                case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE_Y):
-                    banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE_Y, '')
+                case data if data.startswith(InlineButtonsData.Y_DELETE_BANNER_TYPE):
+                    banner_type_id = str(data).replace(InlineButtonsData.Y_DELETE_BANNER_TYPE, '')
                     with Session(engine) as session:
                         banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == banner_type_id)).first()
                     
@@ -147,13 +165,25 @@ class CallBackQueryHandler(Base):
                             
                             await event.answer(Strings.BANNER_NOT_FOUND, alert=True)
                 
-                case data if data.startswith(InlineButtonsData.DELETE_BANNER_TYPE_N):
-                    banner_type_id = str(data).replace(InlineButtonsData.DELETE_BANNER_TYPE_N, '')
+                case data if data.startswith(InlineButtonsData.N_DELETE_BANNER_TYPE):
+                    banner_type_id = str(data).replace(InlineButtonsData.N_DELETE_BANNER_TYPE, '')
                     await event.edit(
                         Strings.BACKED,
                         buttons=InlineButtons.banner_type_setting(banner_type_id)
                     )
-                    
+                
+                case data if data.startswith(InlineButtonsData.DELETE_CHANNEL):
+                    channel_id = str(data).replace(InlineButtonsData.DELETE_CHANNEL, '')
+                    with Session(engine) as session:
+                        user = session.query(User).filter_by(user_id=int(event.sender_id)).first()
+                        channel = session.query(Channel).filter_by(channel_id=int(channel_id)).first()
+                        if channel.user.user_id == int(event.sender_id) or user.is_admin:
+                            session.delete(channel)
+                            session.commit()
+                            await event.answer(Strings.CHANNEL_DELETED)
+                            await event.edit(Strings.CHANNEL_DELETED, buttons=InlineButtons.START_MENU)
+                        else:
+                            await event.answer(Strings.JIZE)
 
         except Exception as e:
             print(e)
@@ -278,7 +308,7 @@ class CallBackQueryHandler(Base):
                     buttons=InlineButtons.CANCEL_PROCESS
                 )
 
-                step = BasePermission(PART=Step.GET_REPLY)
+                step = GetBannerPermission(PART=Step.GET_REPLY, BANNER_TYPE_ID=banner_type_id)
                 step_limit[int(event.sender_id)] = step     
 
             case data if data.startswith(InlineButtonsData.N_REMOVE_REPLY):
@@ -321,7 +351,7 @@ class CallBackQueryHandler(Base):
 
                     if banner.reply:
                         
-                        message = await client.get_messages(BotConfig.REPLYS_CHANNEL_ID, ids=banner.reply)
+                        message = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.reply)
 
                         if message:
                             await client.send_message(event.chat_id, message)
@@ -422,8 +452,36 @@ class GetInformationsHandler(Base):
         match(info.PART):
 
             case Step.ADD_NEW_CHANNEL:
-                print(event)
-                print(event.fwd_from)
+
+                
+                if event.forward and (isinstance((channel := await event.forward.get_chat()), ChannelInstance)):
+                    try:
+                        if channel.admin_rights:
+                            await add_channel(event, channel)
+                        else:
+                            await event.reply(Strings.BOT_NOT_ADMIN)
+                    except Exception as e:
+                        print(e)
+                        await event.reply(Strings.ERROR, buttons=InlineButtons.BACK_TO_START_MENU)
+                        del_step(event.sender_id)
+                        
+                elif match(r"(?:@|(?:(?:(?:https?://)?t(?:elegram)?)\.me\/))(\w{4,})$", str(event.message.message)) or str(event.message.message).isnumeric():
+                   
+                    try:
+                        entity = await client.get_entity(int(event.message.message) if str(event.message.message).isnumeric() else str(event.message.message))
+
+                        if isinstance(entity, ChannelInstance):
+                            if entity.admin_rights:
+                                await add_channel(event, entity)
+                            else:
+                                await event.reply(Strings.BOT_NOT_ADMIN)
+                        else:
+                            await event.reply(Strings.NOT_CHANNEL)
+                    
+                    except Exception as e:
+                        print(e)
+                        await event.reply(Strings.ERROR, buttons=InlineButtons.BACK_TO_START_MENU)
+                        del_step(event.sender_id)
 
             case Step.GET_BANNER:
 
@@ -431,14 +489,26 @@ class GetInformationsHandler(Base):
                     message = await client.send_message(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), event.message)
 
                     with Session(engine) as session:
-                        banner = session.query(Banner).join(User).filter(and_(User.user_id == int(event.sender_id), BannerType.id == info.BANNER_TYPE_ID)).first()
-                        banner.banner_id = message.id
+                        banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == info.BANNER_TYPE_ID)).first()
+                        
+                        if banner:
+                            banner.banner_id = message.id
+                        else:
+                            user = session.query(User).filter_by(user_id=int(event.sender_id)).first()
+                            banner = Banner(
+                                banner_id=message.id,
+                                banner_type_id=info.BANNER_TYPE_ID,
+                                user_id=user.id
+                            )
+                            session.add(banner)
                         session.commit()
                     
                     await event.reply(Strings.BANNER_ADDED, buttons=InlineButtons.banner_panel())
+
                     del_step(event.sender_id)
 
-                except Exception:
+                except Exception as e:
+                    print(e)
                     await event.reply(Strings.ERROR, buttons=InlineButtons.banner_panel())
             
     async def admin(event: Message) -> None:
@@ -502,7 +572,8 @@ class GetInformationsHandler(Base):
                     
                     await event.reply(Strings.REPLY_ADDED, buttons=InlineButtons.reply_panel())
                     del_step(event.sender_id)
-                except Exception:
+                except Exception as e:
+                    print(e)
                     await event.reply(Strings.ERROR, buttons=InlineButtons.reply_panel())
 
             case Step.USER_STATS:
@@ -516,7 +587,7 @@ class GetInformationsHandler(Base):
 
                         if user:
 
-                            buttons = (InlineButtons.channels_buttons(user.user_id), InlineButtons.BACK_TO_ADMIN_MENU)
+                            buttons = (await InlineButtons.channels_buttons(user.user_id), InlineButtons.BACK_TO_ADMIN_MENU)
                             await event.reply(Strings.SELECT, buttons=buttons)
                             del_step(event.sender_id)
 
@@ -587,24 +658,29 @@ class GetInformationsHandler(Base):
                 dates = str(event.message.message).split('\n')
                 my_dates = list()
                 
-                for i in range(0, len(dates)):
+                for i in dates:
                     
                     try:
 
-                        my_date = datetime.strptime(str(dates[i]), "%Y/%m/%d")
+                        my_date = datetime.strptime(str(i), "%Y/%m/%d")
                         my_date = date(my_date.year, my_date.month, my_date.day)
-                        
                         my_dates.append(my_date)
 
                     except Exception as e:
                         await event.reply(Strings.ENTER_DATE)
+                        break
                 
-                with Session(engine) as session:
-                    last_post = session.query(LastPost).first()
-                    for i in my_dates:
-                        print(i)
-                        session.add(Days(date=i, last_post_id=last_post.id))
-                    session.commit()
-                
-                del_step(event.sender_id)
-                await event.reply(Strings.DAYS_ADDED, buttons=InlineButtons.ADMIN_PANEL)
+                else:
+
+                    with Session(engine) as session:
+                        last_post = session.query(LastPost).first()
+                        days = session.query(Days).all()
+                        for day in days:
+                            session.delete(day)
+                        session.commit()
+                        for i in my_dates:
+                            session.add(Days(date=i, last_post_id=last_post.id))
+                        session.commit()
+                    
+                    del_step(event.sender_id)
+                    await event.reply(Strings.DAYS_ADDED, buttons=InlineButtons.ADMIN_PANEL)

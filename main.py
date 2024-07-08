@@ -33,10 +33,10 @@ def main() -> None:
 
 def create_table() -> None:
 
-    # try:
+    try:
         Base.metadata.create_all(bind=engine)
-    # except Exception as e:
-        # print(e)
+    except Exception as e:
+        print(e)
 
 
 def add_defult_data() -> None:

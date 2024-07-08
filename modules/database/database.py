@@ -23,8 +23,8 @@ class User(Base):
 
 class BannerType(Base):
     __tablename__ = "banners_type"
-    title: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
-    reply: Mapped[str] = mapped_column(String(300), unique=True, nullable=True)
+    title: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    reply: Mapped[int] = mapped_column(nullable=True)
     banners: Mapped[List["Banner"]] = relationship(back_populates="banner_type", cascade="all, delete-orphan")
     reshots: Mapped[List["Reshot"]] = relationship(back_populates="banner_type", cascade="all, delete-orphan")
 
