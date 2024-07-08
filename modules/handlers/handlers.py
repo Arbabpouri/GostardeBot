@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from datetime import datetime, time, date
 from re import match
-from aiocrontab import Crontab
+from aiocron import crontab
 from ..database import *
 from .app import client
 from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
@@ -192,7 +192,6 @@ class CallBackQueryHandler(Base):
     async def admin(event: CallbackQuery.Event) -> None:
 
         data = str(event.data.decode())
-        add_user(int(event.sender_id))
 
         match(data):
 
@@ -246,7 +245,7 @@ class CallBackQueryHandler(Base):
                 pass
 
             case InlineButtonsData.PIN_PANEL:
-                await event.answer(Strings.SOON)
+                await event.answer(Strings.SOON, alert=True)
 
             case InlineButtonsData.SEND_INFO:
                 await event.edit(Strings.CHANGE_INFO, buttons=InlineButtons.CANCEL_PROCESS)
@@ -428,8 +427,6 @@ class TextHandler(Base):
 
     async def admin(event: Message) -> None:
 
-        add_user(int(event.sender_id))
-
         match(event.message.message):
 
             case "/admin" | "/panel":
@@ -514,7 +511,6 @@ class GetInformationsHandler(Base):
             
     async def admin(event: Message) -> None:
 
-        add_user(int(event.sender_id))
         info = step_limit.get(int(event.sender_id))
 
         match(info.PART):
@@ -588,7 +584,7 @@ class GetInformationsHandler(Base):
 
                         if user:
 
-                            buttons = (await InlineButtons.channels_buttons(user.user_id), InlineButtons.BACK_TO_ADMIN_MENU)
+                            buttons = (*await InlineButtons.channels_buttons(user.user_id), InlineButtons.BACK_TO_ADMIN_MENU)
                             await event.reply(Strings.SELECT, buttons=buttons)
                             del_step(event.sender_id)
 

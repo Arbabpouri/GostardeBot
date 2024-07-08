@@ -235,17 +235,22 @@ class InlineButtons:
             channels = []
             user_channels = user.channels
             for channel in user_channels:
-                channel_info = await client(GetFullChannelRequest(PeerChannel(channel.channel_id)))
-                if channel_info.chats[0].admin_rights:
+                try:
+                    channel_info = await client(GetFullChannelRequest(PeerChannel(channel.channel_id)))
+                    if channel_info.chats[0].admin_rights:
 
-                    channels.append(
-                        (
-                            Button.url(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link),
-                            Button.inline(InlineButtonsString.DELETE_CHANNEL, InlineButtonsData.delete_channel(channel.channel_id)),
+                        channels.append(
+                            (
+                                Button.url(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link),
+                                Button.inline(InlineButtonsString.DELETE_CHANNEL, InlineButtonsData.delete_channel(channel.channel_id)),
+                            )
                         )
-                    )
-                
-                else:
+                    
+                    else:
+                        session.delete(channel)
+                        await client.send_message()
+                except Exception as e:
+                    print(e)
                     session.delete(channel)
                     await client.send_message()
         
