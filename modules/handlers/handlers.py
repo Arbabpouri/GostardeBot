@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from datetime import datetime, time, date
 from re import match
+from aiocrontab import Crontab
 from ..database import *
 from .app import client
 from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
@@ -684,3 +685,7 @@ class GetInformationsHandler(Base):
                     
                     del_step(event.sender_id)
                     await event.reply(Strings.DAYS_ADDED, buttons=InlineButtons.ADMIN_PANEL)
+
+
+async def cron():
+    pass
