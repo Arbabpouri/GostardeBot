@@ -11,11 +11,11 @@ def is_admin(user_id: int) -> bool:
     return is_admin
 
 async def user_move_text(event) -> bool:
-    return (event.message.message == "/start" or event.sender_id not in step_limit.keys())
+    return ((event.message.message == "/start" or event.sender_id not in step_limit.keys()) and event.is_private)
 
 
 async def user_move_inline(event) -> bool:
-    return (event.sender_id not in step_limit or str(event.data.decode()) == InlineButtonsData.CANCEL_PROCESS)
+    return ((event.sender_id not in step_limit or str(event.data.decode()) == InlineButtonsData.CANCEL_PROCESS) and event.is_private)
 
 
 async def admin_move_text(event) -> bool:
@@ -28,8 +28,8 @@ async def admin_move_inline(event) -> bool:
 
 async def get_informations_user(event) -> bool:
     return (
-        int(event.sender_id) in step_limit 
-        # and step_limit.get(int(event.sender_id)).PART in USER_STEPS_LIST
+        int(event.sender_id) in step_limit and
+        event.is_private
     )
 
 
@@ -37,5 +37,6 @@ async def get_informations_admin(event) -> bool:
     return (
         int(event.sender_id) in step_limit and
         #step_limit.get(int(event.sender_id)).part in ADMIN_STEPS_LIST and
-        is_admin(user_id=event.sender_id)
+        is_admin(user_id=event.sender_id) and 
+        event.is_private
     )

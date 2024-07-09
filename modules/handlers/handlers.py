@@ -117,12 +117,11 @@ class CallBackQueryHandler(Base):
 
                         if banner:
                             
-                            message = await client.get_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), ids=banner.banner_id)
-
-                            if message:
-                                await client.send_message(event.chat_id, message)
-                            else:
-                                await event.answer(Strings.BANNER_NOT_FOUND, alert=True)
+                            await client.forward_messages(
+                                entity=event.chat_id,
+                                messages=banner.banner_id,
+                                from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
+                            )
                             
                         else:
                             await event.answer(Strings.BANNER_NOT_FOUND, alert=True)
@@ -195,230 +194,234 @@ class CallBackQueryHandler(Base):
 
         data = str(event.data.decode())
 
-        match(data):
+        try:
 
-            case InlineButtonsData.BACK_TO_ADMIN_MENU:
-                await event.edit(
-                    Strings.BACKED,
-                    buttons=InlineButtons.ADMIN_PANEL
-                )
+            match(data):
 
-            case InlineButtonsData.ADVANCED_STATS:
-                with Session(engine) as session:
-                    users = session.query(User).count()
-                    channels = session.query(Channel).count()
+                case InlineButtonsData.BACK_TO_ADMIN_MENU:
+                    await event.edit(
+                        Strings.BACKED,
+                        buttons=InlineButtons.ADMIN_PANEL
+                    )
 
-                await event.answer(
-                    Strings.advanced_stats(users_num=users, channels_num=channels),
-                    alert=True
-                )
+                case InlineButtonsData.ADVANCED_STATS:
+                    with Session(engine) as session:
+                        users = session.query(User).count()
+                        channels = session.query(Channel).count()
 
-            case InlineButtonsData.USER_STATS:
-                
-                await event.edit(Strings.ENTER_USER_ID, buttons=InlineButtons.CANCEL_PROCESS)
-                step = BasePermission(PART=Step.USER_STATS)
-                step_limit[int(event.sender_id)] = step
+                    await event.answer(
+                        Strings.advanced_stats(users_num=users, channels_num=channels),
+                        alert=True
+                    )
 
-            case InlineButtonsData.ADMIN_PANEL:
-                await event.edit(
-                    Strings.ADMIN_SETTING_PANEL,
-                    buttons=InlineButtons.ADMIN_SETTING_PANEL
-                )
-
-            case InlineButtonsData.ADD_NEW_ADMIN:
-                await event.edit(
-                    Strings.ENTER_USER_ID,
-                    buttons=InlineButtons.CANCEL_PROCESS
-                )
-
-                step = BasePermission(PART=Step.ADD_NEW_ADMIN)
-                step_limit[int(event.sender_id)] = step
-
-            case InlineButtonsData.REMOVE_ADMIN:
-                await event.edit(
-                    Strings.ENTER_USER_ID,
-                    buttons=InlineButtons.CANCEL_PROCESS
-                )
-
-                step = BasePermission(PART=Step.REMOVE_ADMIN)
-                step_limit[int(event.sender_id)] = step
-
-            case InlineButtonsData.SHOW_ADMINS:
-                pass
-
-            case InlineButtonsData.PIN_PANEL:
-                await event.answer(Strings.SOON, alert=True)
-
-            case InlineButtonsData.SEND_INFO:
-                await event.edit(Strings.CHANGE_INFO, buttons=InlineButtons.CANCEL_PROCESS)
-                step = BasePermission(PART=Step.CHANGE_INFO)
-                step_limit[int(event.sender_id)] = step
-
-            case InlineButtonsData.BANNERS_SETTING:
-                await event.edit(
-                    Strings.SELECT,
-                    buttons=InlineButtons.banners_time_setting()
-                )
-
-            case InlineButtonsData.REPLY_PANEL:
-                await event.edit(
-                    Strings.REPLY_PANEL,
-                    buttons=InlineButtons.reply_panel()
-                )
-
-            case InlineButtonsData.LAST_POST_START:
-                step = BasePermission(PART=Step.GET_LAST_POST_START_TIME)
-                step_limit[int(event.sender_id)] = step
-                await event.edit(Strings.ENTER_TIME, buttons=InlineButtons.CANCEL_PROCESS)
-            
-            case InlineButtonsData.LAST_POST_END:
-                step = BasePermission(PART=Step.GET_LAST_POST_END_TIME)
-                step_limit[int(event.sender_id)] = step
-                await event.edit(Strings.ENTER_TIME, buttons=InlineButtons.CANCEL_PROCESS)
-
-            case InlineButtonsData.LAST_POST_EVERY_DAY:
-                await event.edit(Strings.SELECT, buttons=InlineButtons.last_post_every_day_status())
-
-            case InlineButtonsData.LAST_POST_EVERY_DAY_ON | InlineButtonsData.LAST_POST_EVERY_DAY_OFF:
-                with Session(engine) as session:
-                    info = session.query(LastPost).first()
-
-                    if info:
-
-                        info.is_every_day = True if data == InlineButtonsData.LAST_POST_EVERY_DAY_ON else False
-                        session.commit()
+                case InlineButtonsData.USER_STATS:
                     
+                    await event.edit(Strings.ENTER_USER_ID, buttons=InlineButtons.CANCEL_PROCESS)
+                    step = BasePermission(PART=Step.USER_STATS)
+                    step_limit[int(event.sender_id)] = step
+
+                case InlineButtonsData.ADMIN_PANEL:
+                    await event.edit(
+                        Strings.ADMIN_SETTING_PANEL,
+                        buttons=InlineButtons.ADMIN_SETTING_PANEL
+                    )
+
+                case InlineButtonsData.ADD_NEW_ADMIN:
+                    await event.edit(
+                        Strings.ENTER_USER_ID,
+                        buttons=InlineButtons.CANCEL_PROCESS
+                    )
+
+                    step = BasePermission(PART=Step.ADD_NEW_ADMIN)
+                    step_limit[int(event.sender_id)] = step
+
+                case InlineButtonsData.REMOVE_ADMIN:
+                    await event.edit(
+                        Strings.ENTER_USER_ID,
+                        buttons=InlineButtons.CANCEL_PROCESS
+                    )
+
+                    step = BasePermission(PART=Step.REMOVE_ADMIN)
+                    step_limit[int(event.sender_id)] = step
+
+                case InlineButtonsData.SHOW_ADMINS:
+                    pass
+
+                case InlineButtonsData.PIN_PANEL:
+                    await event.answer(Strings.SOON, alert=True)
+
+                case InlineButtonsData.SEND_INFO:
+                    await event.edit(Strings.CHANGE_INFO, buttons=InlineButtons.CANCEL_PROCESS)
+                    step = BasePermission(PART=Step.CHANGE_INFO)
+                    step_limit[int(event.sender_id)] = step
+
+                case InlineButtonsData.BANNERS_SETTING:
+                    await event.edit(
+                        Strings.SELECT,
+                        buttons=InlineButtons.banners_time_setting()
+                    )
+
+                case InlineButtonsData.REPLY_PANEL:
+                    await event.edit(
+                        Strings.REPLY_PANEL,
+                        buttons=InlineButtons.reply_panel()
+                    )
+
+                case InlineButtonsData.LAST_POST_START:
+                    step = BasePermission(PART=Step.GET_LAST_POST_START_TIME)
+                    step_limit[int(event.sender_id)] = step
+                    await event.edit(Strings.ENTER_TIME, buttons=InlineButtons.CANCEL_PROCESS)
+                
+                case InlineButtonsData.LAST_POST_END:
+                    step = BasePermission(PART=Step.GET_LAST_POST_END_TIME)
+                    step_limit[int(event.sender_id)] = step
+                    await event.edit(Strings.ENTER_TIME, buttons=InlineButtons.CANCEL_PROCESS)
+
+                case InlineButtonsData.LAST_POST_EVERY_DAY:
                     await event.edit(Strings.SELECT, buttons=InlineButtons.last_post_every_day_status())
 
-            case InlineButtonsData.LAST_POST_SPECIFIC_DAY:
-                step = BasePermission(PART=Step.GET_LAST_POST_DAYS)
-                step_limit[int(event.sender_id)] = step
-                await event.edit(Strings.ENTER_DATE, buttons=InlineButtons.CANCEL_PROCESS)
-            
-            case data if data.startswith(InlineButtonsData.REPLY_SETTING):
-                banner_type_id = data.replace(InlineButtonsData.REPLY_SETTING, '')
-                await event.edit(
-                    Strings.SELECT,
-                    buttons=InlineButtons.reply_panel_setting(banner_type_id)
-                )
+                case InlineButtonsData.LAST_POST_EVERY_DAY_ON | InlineButtonsData.LAST_POST_EVERY_DAY_OFF:
+                    with Session(engine) as session:
+                        info = session.query(LastPost).first()
 
-            case data if data.startswith(InlineButtonsData.SET_REPLY):
-                banner_type_id = data.replace(InlineButtonsData.SET_REPLY, '')
+                        if info:
 
-                await event.edit(
-                    Strings.SEND_REPLY,
-                    buttons=InlineButtons.CANCEL_PROCESS
-                )
+                            info.is_every_day = True if data == InlineButtonsData.LAST_POST_EVERY_DAY_ON else False
+                            session.commit()
+                        
+                        await event.edit(Strings.SELECT, buttons=InlineButtons.last_post_every_day_status())
 
-                step = GetBannerPermission(PART=Step.GET_REPLY, BANNER_TYPE_ID=banner_type_id)
-                step_limit[int(event.sender_id)] = step     
-
-            case data if data.startswith(InlineButtonsData.N_REMOVE_REPLY):
-                banner_type_id = data.replace(InlineButtonsData.N_REMOVE_REPLY, '')
-                await event.edit(
-                    Strings.BACKED,
-                    buttons=InlineButtons.reply_panel_setting(banner_type_id)
-                )
-
-            case data if data.startswith(InlineButtonsData.Y_REMOVE_REPLY):
-                banner_type_id = data.replace(InlineButtonsData.Y_REMOVE_REPLY, '')
-
-                with Session(engine) as session:
-                    banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+                case InlineButtonsData.LAST_POST_SPECIFIC_DAY:
+                    step = BasePermission(PART=Step.GET_LAST_POST_DAYS)
+                    step_limit[int(event.sender_id)] = step
+                    await event.edit(Strings.ENTER_DATE, buttons=InlineButtons.CANCEL_PROCESS)
                 
-                    if banner.reply:
-                        banner.reply = None
-                        session.commit()
-                        await event.answer(Strings.REPLY_DELETED, alert=True)
-                        await event.edit(
-                            Strings.REPLY_DELETED,
-                            buttons=InlineButtons.reply_panel_setting(banner_type_id)
-                        )
+                case data if data.startswith(InlineButtonsData.REPLY_SETTING):
+                    banner_type_id = data.replace(InlineButtonsData.REPLY_SETTING, '')
+                    await event.edit(
+                        Strings.SELECT,
+                        buttons=InlineButtons.reply_panel_setting(banner_type_id)
+                    )
 
-                    else:
-                        
-                        await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
+                case data if data.startswith(InlineButtonsData.SET_REPLY):
+                    banner_type_id = data.replace(InlineButtonsData.SET_REPLY, '')
 
-            case data if data.startswith(InlineButtonsData.REMOVE_REPLY):
-                banner_type_id = data.replace(InlineButtonsData.REMOVE_REPLY, '')
-                await event.edit(
-                    Strings.ARE_YOU_SURE,
-                    buttons=InlineButtons.remove_reply(banner_type_id)
-                )
+                    await event.edit(
+                        Strings.SEND_REPLY,
+                        buttons=InlineButtons.CANCEL_PROCESS
+                    )
 
-            case data if data.startswith(InlineButtonsData.SHOW_REPLY):
-                banner_type_id = data.replace(InlineButtonsData.SHOW_REPLY, '')
-                with Session(engine) as session:
-                    banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+                    step = GetBannerPermission(PART=Step.GET_REPLY, BANNER_TYPE_ID=banner_type_id)
+                    step_limit[int(event.sender_id)] = step     
 
-                    if banner.reply:
-                        
-                        message = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.reply)
+                case data if data.startswith(InlineButtonsData.N_REMOVE_REPLY):
+                    banner_type_id = data.replace(InlineButtonsData.N_REMOVE_REPLY, '')
+                    await event.edit(
+                        Strings.BACKED,
+                        buttons=InlineButtons.reply_panel_setting(banner_type_id)
+                    )
 
-                        if message:
-                            await client.send_message(event.chat_id, message)
+                case data if data.startswith(InlineButtonsData.Y_REMOVE_REPLY):
+                    banner_type_id = data.replace(InlineButtonsData.Y_REMOVE_REPLY, '')
+
+                    with Session(engine) as session:
+                        banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+                    
+                        if banner.reply:
+                            banner.reply = None
+                            session.commit()
+                            await event.answer(Strings.REPLY_DELETED, alert=True)
+                            await event.edit(
+                                Strings.REPLY_DELETED,
+                                buttons=InlineButtons.reply_panel_setting(banner_type_id)
+                            )
+
+                        else:
+                            
+                            await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
+
+                case data if data.startswith(InlineButtonsData.REMOVE_REPLY):
+                    banner_type_id = data.replace(InlineButtonsData.REMOVE_REPLY, '')
+                    await event.edit(
+                        Strings.ARE_YOU_SURE,
+                        buttons=InlineButtons.remove_reply(banner_type_id)
+                    )
+
+                case data if data.startswith(InlineButtonsData.SHOW_REPLY):
+                    banner_type_id = data.replace(InlineButtonsData.SHOW_REPLY, '')
+                    with Session(engine) as session:
+                        banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+
+                        if banner.reply:
+                            
+                            message = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.reply)
+
+                            if message:
+                                await client.send_message(event.chat_id, message)
+                            else:
+                                await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
+                            
                         else:
                             await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
-                        
-                    else:
-                        await event.answer(Strings.REPLY_NOT_FOUND, alert=True)
+                    
+                case data if data.startswith(InlineButtonsData.BANNERS_TIME_SETTING):
+                    banner_type_id = data.replace(InlineButtonsData.BANNERS_TIME_SETTING, '')
+
+                    with Session(engine) as session:
+                        banner = session.query(BannerType).filter_by(id=banner_type_id).first()
+
+                        if banner and banner.title != BannerTypeEnum.LAST_POST:
+                            
+                            await event.edit(
+                                Strings.SELECT,
+                                buttons=InlineButtons.banners_reshot_times(banner_type_id)
+                            )
+
+                        else:
+                            
+                            await event.edit(Strings.SELECT, buttons=InlineButtons.LAST_POST_BUTTONS)
                 
-            case data if data.startswith(InlineButtonsData.BANNERS_TIME_SETTING):
-                banner_type_id = data.replace(InlineButtonsData.BANNERS_TIME_SETTING, '')
-
-                with Session(engine) as session:
-                    banner = session.query(BannerType).filter_by(id=banner_type_id).first()
-
-                    if banner and banner.title != BannerTypeEnum.LAST_POST:
-                        
-                        await event.edit(
-                            Strings.SELECT,
-                            buttons=InlineButtons.banners_reshot_times(banner_type_id)
-                        )
-
-                    else:
-                        
-                        await event.edit(Strings.SELECT, buttons=InlineButtons.LAST_POST_BUTTONS)
-            
-            case data if data.startswith(InlineButtonsData.RESHOT):
-                reshot_id = data.replace(InlineButtonsData.RESHOT, '')
-                await event.edit(
-                    Strings.ARE_YOU_SURE,
-                    buttons=InlineButtons.delete_reshot(reshot_id)
-                )
-            
-            case data if data.startswith(InlineButtonsData.ADD_NEW_RESHOT):
-                banner_type_id = data.replace(InlineButtonsData.ADD_NEW_RESHOT, '')
-                await event.edit(
-                    Strings.ENTER_TIME,
-                    buttons=InlineButtons.CANCEL_PROCESS
-                )
-
-                step = GetBannerPermission(PART=Step.ADD_NEW_RESHOT, BANNER_TYPE_ID=banner_type_id)
-                step_limit[int(event.sender_id)] = step
-
-            
-            case data if data.startswith(InlineButtonsData.Y_DEL_RESHOT):
-                reshot_id = data.replace(InlineButtonsData.Y_DEL_RESHOT, '')
-
-                with Session(engine) as session:
-                    reshot = session.query(Reshot).filter_by(id=reshot_id).first()
-
-                    if reshot:
-                        session.delete(reshot)
-                        session.commit()
-                        await event.answer(Strings.RESHOT_DELETED)
-                    else:
-                        await event.answer(Strings.RESHOT_NOT_FOUND)
+                case data if data.startswith(InlineButtonsData.RESHOT):
+                    reshot_id = data.replace(InlineButtonsData.RESHOT, '')
+                    await event.edit(
+                        Strings.ARE_YOU_SURE,
+                        buttons=InlineButtons.delete_reshot(reshot_id)
+                    )
                 
-                await event.edit(Strings.SELECT, buttons=InlineButtons.banners_time_setting())
+                case data if data.startswith(InlineButtonsData.ADD_NEW_RESHOT):
+                    banner_type_id = data.replace(InlineButtonsData.ADD_NEW_RESHOT, '')
+                    await event.edit(
+                        Strings.ENTER_TIME,
+                        buttons=InlineButtons.CANCEL_PROCESS
+                    )
 
-            case data if data.startswith(InlineButtonsData.N_DEL_RESHOT):
-                await event.edit(
-                    Strings.BACKED,
-                    buttons=InlineButtons.banners_time_setting()
-                )
-            
+                    step = GetBannerPermission(PART=Step.ADD_NEW_RESHOT, BANNER_TYPE_ID=banner_type_id)
+                    step_limit[int(event.sender_id)] = step
+
+                case data if data.startswith(InlineButtonsData.Y_DEL_RESHOT):
+                    reshot_id = data.replace(InlineButtonsData.Y_DEL_RESHOT, '')
+
+                    with Session(engine) as session:
+                        reshot = session.query(Reshot).filter_by(id=reshot_id).first()
+
+                        if reshot:
+                            session.delete(reshot)
+                            session.commit()
+                            await event.answer(Strings.RESHOT_DELETED)
+                        else:
+                            await event.answer(Strings.RESHOT_NOT_FOUND)
+                    
+                    await event.edit(Strings.SELECT, buttons=InlineButtons.banners_time_setting())
+
+                case data if data.startswith(InlineButtonsData.N_DEL_RESHOT):
+                    await event.edit(
+                        Strings.BACKED,
+                        buttons=InlineButtons.banners_time_setting()
+                    )
+
+        except Exception as e:
+            print(e) 
+
 
 class TextHandler(Base):
 
@@ -453,31 +456,40 @@ class TextHandler(Base):
 
     async def channel_action(event: ChatAction.Event) -> None:
         
-        if event.user_kicked:
             with Session(engine) as session:
                 channel = session.query(Channel).filter_by(channel_id=int(event.chat_id)).first()
 
                 if channel:
-
-                    try:
-
-                        channel_info = await client(GetFullChannelRequest(PeerChannel(event.chat_id)))
                         
-                        await client.send_message(
-                            entity=PeerUser(int(channel.user.user_id)),
-                            message=Strings.bot_not_admin(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link)
-                        )
-                        
-                    except Exception as e:
-                        print(e)
-                        await client.send_message(
-                            entity=PeerUser(int(channel.user.user_id)),
-                            message=Strings.bot_not_admin(channel.channel_name, channel.channel_url)
-                        )
+                        if channel and channel.is_lock:
 
-                    finally:
-                        session.delete(channel)
-                        session.commit()
+                            try:
+                                await event.delete()
+                            except Exception as e:
+                                print(e)
+                                await client.send_message(entity=PeerUser(channel.user.user_id), message=Strings.bot_not_permision(channel.channel_name, channel.channel_url))
+
+                        if event.user_kicked:
+
+                            try:
+
+                                channel_info = await client(GetFullChannelRequest(PeerChannel(event.chat_id)))
+                                
+                                await client.send_message(
+                                    entity=PeerUser(int(channel.user.user_id)),
+                                    message=Strings.bot_not_admin(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link)
+                                )
+                                
+                            except Exception as e:
+                                print(e)
+                                await client.send_message(
+                                    entity=PeerUser(int(channel.user.user_id)),
+                                    message=Strings.bot_not_admin(channel.channel_name, channel.channel_url)
+                                )
+
+                            finally:
+                                session.delete(channel)
+                                session.commit()
 
 
 class GetInformationsHandler(Base):
@@ -523,7 +535,7 @@ class GetInformationsHandler(Base):
             case Step.GET_BANNER:
 
                 try:
-                    message = await client.send_message(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), event.message)
+                    message = await client.forward_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), messages=event.message)
 
                     with Session(engine) as session:
                         banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == info.BANNER_TYPE_ID)).first()
@@ -619,7 +631,7 @@ class GetInformationsHandler(Base):
                 if user_id.isnumeric():
                     
                     with Session(engine) as session:
-                        user = session.query(User).filter_by(user_id=int(event.sender_id)).first()
+                        user = session.query(User).filter_by(user_id=int(event.message.message)).first()
 
                         if user:
 
@@ -678,6 +690,7 @@ class GetInformationsHandler(Base):
                             
                             reshot = Reshot(time=my_time, banner_type_id=info.BANNER_TYPE_ID)
                             session.add(reshot)
+                            session.commit()
 
                             await event.reply(Strings.RESHOT_ADDED, buttons=InlineButtons.banners_reshot_times(info.BANNER_TYPE_ID))
 
@@ -690,9 +703,8 @@ class GetInformationsHandler(Base):
                             else:
                                 last_post.end_time = my_time
 
+                            session.commit()
                             await event.reply(Strings.TIME_CHANGED, buttons=InlineButtons.LAST_POST_BUTTONS)
-                            
-                        session.commit()
                         
                         del_step(event.sender_id)
 
@@ -747,48 +759,53 @@ async def cron() -> None:
 
             if timedelta() <= reshot_time - today_datetime <= timedelta(minutes=1):
 
-                banners = session.query(Banner).filter_by(banner_type_id=reshot.banner_type_id)
-
+                banners = session.query(Banner).filter_by(banner_type_id=reshot.banner_type_id).all()
+                
                 for banner in banners:
 
                     for channel in banner.user.channels:
 
-                        post = session.query(Post).join(BannerType).filter(
-                            and_(Post.channel_id == channel.id, BannerType.id == reshot.banner_type_id, Banner.id == banner.id)
-                        ).first()
+                        post = session.query(Post).filter_by(channel_id=channel.id, banner_id=banner.id).first()
 
                         if post:
+
                             try:
-                                await client.delete_messages(entity=PeerChannel(post.channel_id), message_ids=post.post_id)
-                            except: pass
+                                await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.post_id))
+                            except Exception as e:
+                                print(e)
+
                             if post.reply_id is not None:
                                 try:
-                                    await client.delete_messages(entity=PeerChannel(post.channel_id), message_ids=post.reply_id)
-                                except: pass
+                                    await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.reply_id))
+                                except Exception as e:
+                                    print(e)
                             
                             session.delete(post)
                             session.commit()
                             
                         try:
 
-                            my_banner = await client.get_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), ids=banner.banner_id)
+                            try:
 
-                            if my_banner:
-                                try:
-                                    message_sended = await client.send_message(
-                                        entity=PeerChannel(channel.channel_id),
-                                        message=my_banner
-                                    )
-                                    reply = None
-                                    if banner.banner_type.title == BannerTypeEnum.KHALE and banner.banner_type.reply:
-                                        reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
-                                        reply = await client.send_message(PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
+                                message_sended = await client.forward_messages(
+                                    entity=PeerChannel(channel.channel_id),
+                                    messages=banner.banner_id,
+                                    from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
+                                )
 
-                                    post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
-                                    session.add(post)
-                                    session.commit()
-                                except Exception as e:
-                                    print(e)
+                                reply = None
+
+                                if banner.banner_type.title == BannerTypeEnum.KHALE and banner.banner_type.reply:
+
+                                    reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
+                                    reply = await client.send_message(PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
+
+                                post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
+                                session.add(post)
+                                session.commit()
+
+                            except Exception as e:
+                                print(e)
                         
                         except Exception as e:
                             print(e)
@@ -798,6 +815,9 @@ async def cron() -> None:
         
         last_post = session.query(LastPost).first()
 
+        if not last_post.start_time and not last_post.end_time:
+            return
+        
         start_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.start_time.hour, last_post.start_time.minute, 0 , 0)
         end_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.end_time.hour, last_post.end_time.minute, 0 , 0)
         days = [jdatetime.datetime(day.date.year, day.date.month, day.date.day,0 , 0, 0 , 0) for day in last_post.days_date]
@@ -816,19 +836,14 @@ async def cron() -> None:
 
                     try:
 
-                        my_banner = await client.get_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), ids=banner.banner_id)
-
-                        if my_banner:
-
-                            try:
-                                message_sended = await client.send_message(PeerChannel(channel.channel_id), message=my_banner)
-                                post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
-                                session.add(post)
-                                session.commit()
-
-                            except Exception as e:
-
-                                print(e)
+                        message_sended = await client.forward_messages(
+                            PeerChannel(channel.channel_id), 
+                            messages=banner.banner_id,
+                            from_peer=PeerChannel(channel.channel_id)
+                        )
+                        post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
+                        session.add(post)
+                        session.commit()
 
                     except Exception as e:
                         print(e)
@@ -840,6 +855,7 @@ async def cron() -> None:
             for post in posts:
 
                 try:
+                    session.query(Post).filter_by(channel_id=channel.id, banner_id=banner.id).first()
                     await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
                     post.channel.is_lock = False
                     session.commit()

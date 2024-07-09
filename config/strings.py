@@ -85,3 +85,10 @@ class Strings:
             f"📍 Url : {channel_url}"
         )
         
+    @staticmethod
+    def bot_not_permision(channel_name, channel_url) -> str:
+        return (
+            "❌ ربات نمیتواند پیام ها را حذف کنید\n"
+            f"📍 channel name : {channel_name}\n"
+            f"⚠ channel url : {channel_url}"
+        )
