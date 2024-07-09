@@ -1,20 +1,22 @@
 from abc import ABC, abstractmethod
-from telethon.events import CallbackQuery
-from telethon.types import PeerChannel
-from telethon.types import Channel as ChannelInstance, InputPeerChannel
+from telethon.events import CallbackQuery, ChatAction
+from telethon.types import PeerChannel, PeerUser
+from telethon.types import Channel as ChannelInstance
 from telethon.tl.functions.channels import GetFullChannelRequest
+from telethon.errors.rpcerrorlist import ChannelPrivateError
 from telethon.custom import Message
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
-from datetime import datetime, time, date
+from datetime import datetime, time, date, timedelta
+import jdatetime
 from re import match
-from aiocron import crontab
 from ..database import *
 from .app import client
-from .buttons import InlineButtons, InlineButtonsData, InlineButtonsString
+from .buttons import InlineButtons, InlineButtonsData
 from .step import Step, step_limit, BasePermission, GetBannerPermission
 from config import Strings
 from ..enums import BannerTypeEnum
+
 
 class Base(ABC):
     
@@ -385,6 +387,17 @@ class CallBackQueryHandler(Base):
                     buttons=InlineButtons.delete_reshot(reshot_id)
                 )
             
+            case data if data.startswith(InlineButtonsData.ADD_NEW_RESHOT):
+                banner_type_id = data.replace(InlineButtonsData.ADD_NEW_RESHOT, '')
+                await event.edit(
+                    Strings.ENTER_TIME,
+                    buttons=InlineButtons.CANCEL_PROCESS
+                )
+
+                step = GetBannerPermission(PART=Step.ADD_NEW_RESHOT, BANNER_TYPE_ID=banner_type_id)
+                step_limit[int(event.sender_id)] = step
+
+            
             case data if data.startswith(InlineButtonsData.Y_DEL_RESHOT):
                 reshot_id = data.replace(InlineButtonsData.Y_DEL_RESHOT, '')
 
@@ -426,7 +439,6 @@ class TextHandler(Base):
                 )
 
     async def admin(event: Message) -> None:
-
         match(event.message.message):
 
             case "/admin" | "/panel":
@@ -438,6 +450,34 @@ class TextHandler(Base):
                     message=Strings.ADMIN_PANEL,
                     buttons=InlineButtons.ADMIN_PANEL
                 )
+
+    async def channel_action(event: ChatAction.Event) -> None:
+        
+        if event.user_kicked:
+            with Session(engine) as session:
+                channel = session.query(Channel).filter_by(channel_id=int(event.chat_id)).first()
+
+                if channel:
+
+                    try:
+
+                        channel_info = await client(GetFullChannelRequest(PeerChannel(event.chat_id)))
+                        
+                        await client.send_message(
+                            entity=PeerUser(int(channel.user.user_id)),
+                            message=Strings.bot_not_admin(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link)
+                        )
+                        
+                    except Exception as e:
+                        print(e)
+                        await client.send_message(
+                            entity=PeerUser(int(channel.user.user_id)),
+                            message=Strings.bot_not_admin(channel.channel_name, channel.channel_url)
+                        )
+
+                    finally:
+                        session.delete(channel)
+                        session.commit()
 
 
 class GetInformationsHandler(Base):
@@ -626,25 +666,35 @@ class GetInformationsHandler(Base):
 
                     await event.reply(Strings.CHANGE_INFO)
 
-            case Step.GET_LAST_POST_START_TIME | Step.GET_LAST_POST_END_TIME:
+            case Step.GET_LAST_POST_START_TIME | Step.GET_LAST_POST_END_TIME | Step.ADD_NEW_RESHOT:
 
                 try:
                     my_time = datetime.strptime(str(event.message.message), "%H:%M")
                     my_time = time(hour=my_time.hour, minute=my_time.minute)
 
                     with Session(engine) as session:
-
-                        last_post = session.query(LastPost).first()
-
-                        if info.PART == Step.GET_LAST_POST_START_TIME:
-                            last_post.start_time = my_time
-                        else:
-                            last_post.end_time = my_time
                         
+                        if info.PART == Step.ADD_NEW_RESHOT:
+                            
+                            reshot = Reshot(time=my_time, banner_type_id=info.BANNER_TYPE_ID)
+                            session.add(reshot)
+
+                            await event.reply(Strings.RESHOT_ADDED, buttons=InlineButtons.banners_reshot_times(info.BANNER_TYPE_ID))
+
+                        else:
+                            
+                            last_post = session.query(LastPost).first()
+
+                            if info.PART == Step.GET_LAST_POST_START_TIME:
+                                last_post.start_time = my_time
+                            else:
+                                last_post.end_time = my_time
+
+                            await event.reply(Strings.TIME_CHANGED, buttons=InlineButtons.LAST_POST_BUTTONS)
+                            
                         session.commit()
-                    
-                    del_step(event.sender_id)
-                    await event.reply(Strings.TIME_CHANGED, buttons=InlineButtons.LAST_POST_BUTTONS)
+                        
+                        del_step(event.sender_id)
 
                 except Exception as e:
                     await event.reply(Strings.ENTER_TIME)
@@ -684,9 +734,7 @@ class GetInformationsHandler(Base):
 
 async def cron() -> None:
 
-    t = jalali.now().time()
-    d = jalali.now().date()
-    t.second = 0
+    today_datetime = jdatetime.datetime.now()
 
     with Session(engine) as session:
 
@@ -695,7 +743,9 @@ async def cron() -> None:
 
         for reshot in reshots:
 
-            if 0 <= t - reshot <= 1:
+            reshot_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, reshot.time.hour, reshot.time.minute, 0 , 0)
+
+            if timedelta() <= reshot_time - today_datetime <= timedelta(minutes=1):
 
                 banners = session.query(Banner).filter_by(banner_type_id=reshot.banner_type_id)
 
@@ -742,13 +792,17 @@ async def cron() -> None:
                         
                         except Exception as e:
                             print(e)
-        # endregion
+        #  endregion
 
         # region last post banner
         
         last_post = session.query(LastPost).first()
 
-        if (last_post.is_every_day or d in last_post.days_date) and (0 <= t - last_post.start_time <= 1):
+        start_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.start_time.hour, last_post.start_time.minute, 0 , 0)
+        end_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.end_time.hour, last_post.end_time.minute, 0 , 0)
+        days = [jdatetime.datetime(day.date.year, day.date.month, day.date.day,0 , 0, 0 , 0) for day in last_post.days_date]
+
+        if (last_post.is_every_day or today_datetime.date() in days) and (last_post.start_time and 0 <= start_time - today_datetime <= 1):
 
             banners = session.query(Banner).join(BannerType).filter(and_(BannerType.title == BannerTypeEnum.LAST_POST, Banner.banner_id == True)).all()
             
@@ -779,7 +833,7 @@ async def cron() -> None:
                     except Exception as e:
                         print(e)
 
-        if 0 <= t - last_post.end_time <= 1:
+        if last_post.end_time and timedelta() <= end_time - today_datetime <= timedelta(minutes=1):
             last_post_banner_type = session.query(BannerType).filter_by(title=BannerTypeEnum.LAST_POST).first()
             posts = session.query(Post).join(BannerType).filter(BannerType.id == last_post_banner_type.id).all()
 

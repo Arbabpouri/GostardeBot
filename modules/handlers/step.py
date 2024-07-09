@@ -19,6 +19,7 @@ class Step(IntEnum):
     GET_LAST_POST_START_TIME = 7
     GET_LAST_POST_END_TIME = 8
     GET_LAST_POST_DAYS = 9
+    ADD_NEW_RESHOT = 10
 
 
 step_limit = dict()
