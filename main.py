@@ -21,6 +21,7 @@ from modules import (
 
 def main() -> None:
 
+    
     client.add_event_handler(callback=TextHandler.user, event=NewMessage(func=rules.user_move_text))
     client.add_event_handler(callback=TextHandler.admin, event=NewMessage(func=rules.admin_move_text))
     client.add_event_handler(callback=CallBackQueryHandler.user, event=CallbackQuery(func=rules.user_move_inline))
@@ -28,7 +29,10 @@ def main() -> None:
     client.add_event_handler(callback=GetInformationsHandler.user, event=NewMessage(func=rules.get_informations_user))
     client.add_event_handler(callback=GetInformationsHandler.admin, event=NewMessage(func=rules.get_informations_admin))
     client.add_event_handler(callback=TextHandler.channel_action, event=ChatAction(func=lambda e: e.is_channel))
-    crontab(spec = "* * * * *", func=cron)
+    client.add_event_handler(callback=TextHandler.channel_lock, event=NewMessage(func=lambda e: e.is_channel))
+    
+    
+    crontab(spec="* * * * *", func=cron)
 
     print("Handler Created\nBot running successfully")
 

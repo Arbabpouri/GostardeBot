@@ -455,41 +455,44 @@ class TextHandler(Base):
                 )
 
     async def channel_action(event: ChatAction.Event) -> None:
-        
-            with Session(engine) as session:
-                channel = session.query(Channel).filter_by(channel_id=int(event.chat_id)).first()
+            
+        with Session(engine) as session:
+            channel = session.query(Channel).filter_by(channel_id=int(event.action_message.peer_id.channel_id)).first()
 
-                if channel:
-                        
-                        if channel and channel.is_lock:
+            if channel and event.user_kicked:                        
 
-                            try:
-                                await event.delete()
-                            except Exception as e:
-                                print(e)
-                                await client.send_message(entity=PeerUser(channel.user.user_id), message=Strings.bot_not_permision(channel.channel_name, channel.channel_url))
+                try:
 
-                        if event.user_kicked:
+                    channel_info = await client(GetFullChannelRequest(PeerChannel(event.chat_id)))
+                    
+                    await client.send_message(
+                        entity=PeerUser(int(channel.user.user_id)),
+                        message=Strings.bot_not_admin(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link)
+                    )
+                    
+                except Exception as e:
+                    print(e)
+                    await client.send_message(
+                        entity=PeerUser(int(channel.user.user_id)),
+                        message=Strings.bot_not_admin(channel.channel_name, channel.channel_url)
+                    )
 
-                            try:
+                finally:
+                    session.delete(channel)
+                    session.commit()
 
-                                channel_info = await client(GetFullChannelRequest(PeerChannel(event.chat_id)))
-                                
-                                await client.send_message(
-                                    entity=PeerUser(int(channel.user.user_id)),
-                                    message=Strings.bot_not_admin(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link)
-                                )
-                                
-                            except Exception as e:
-                                print(e)
-                                await client.send_message(
-                                    entity=PeerUser(int(channel.user.user_id)),
-                                    message=Strings.bot_not_admin(channel.channel_name, channel.channel_url)
-                                )
+    async def channel_lock(event: Message):
 
-                            finally:
-                                session.delete(channel)
-                                session.commit()
+        with Session(engine) as session:
+            channel = session.query(Channel).filter_by(channel_id=int(event.original_update.message.peer_id.channel_id)).first()
+
+        if channel and channel.is_lock:
+
+            try:
+                await event.delete()
+            except Exception as e:
+                print(e)
+                await client.send_message(entity=PeerUser(channel.user.user_id), message=Strings.bot_not_permision(channel.channel_name, channel.channel_url))
 
 
 class GetInformationsHandler(Base):
@@ -535,7 +538,10 @@ class GetInformationsHandler(Base):
             case Step.GET_BANNER:
 
                 try:
-                    message = await client.forward_messages(PeerChannel(BotConfig.BANNERS_CHANNEL_ID), messages=event.message)
+                    message = await client.forward_messages(
+                        entity=PeerChannel(BotConfig.BANNERS_CHANNEL_ID), 
+                        messages=event.message
+                    )
 
                     with Session(engine) as session:
                         banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == info.BANNER_TYPE_ID)).first()
@@ -795,10 +801,14 @@ async def cron() -> None:
 
                                 reply = None
 
-                                if banner.banner_type.title == BannerTypeEnum.KHALE and banner.banner_type.reply:
+                                if banner.banner_type.title == BannerTypeEnum.KHALE:
 
-                                    reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
-                                    reply = await client.send_message(PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
+                                    await client.pin_message(entity=PeerChannel(channel.channel_id), message=message_sended.id)
+
+                                    if banner.banner_type.reply:
+                                    
+                                        reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
+                                        reply = await client.send_message(entity=PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
 
                                 post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
                                 session.add(post)
@@ -822,9 +832,9 @@ async def cron() -> None:
         end_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.end_time.hour, last_post.end_time.minute, 0 , 0)
         days = [jdatetime.datetime(day.date.year, day.date.month, day.date.day,0 , 0, 0 , 0) for day in last_post.days_date]
 
-        if (last_post.is_every_day or today_datetime.date() in days) and (last_post.start_time and 0 <= start_time - today_datetime <= 1):
+        if (last_post.is_every_day or today_datetime.date() in days) and (timedelta() <= start_time - today_datetime <= timedelta(minutes=1)):
 
-            banners = session.query(Banner).join(BannerType).filter(and_(BannerType.title == BannerTypeEnum.LAST_POST, Banner.banner_id == True)).all()
+            banners = session.query(Banner).join(BannerType).filter(and_(BannerType.title == BannerTypeEnum.LAST_POST)).all()
             
             for banner in banners:
 
@@ -839,8 +849,9 @@ async def cron() -> None:
                         message_sended = await client.forward_messages(
                             PeerChannel(channel.channel_id), 
                             messages=banner.banner_id,
-                            from_peer=PeerChannel(channel.channel_id)
+                            from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
                         )
+
                         post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
                         session.add(post)
                         session.commit()
@@ -848,9 +859,10 @@ async def cron() -> None:
                     except Exception as e:
                         print(e)
 
-        if last_post.end_time and timedelta() <= end_time - today_datetime <= timedelta(minutes=1):
-            last_post_banner_type = session.query(BannerType).filter_by(title=BannerTypeEnum.LAST_POST).first()
-            posts = session.query(Post).join(BannerType).filter(BannerType.id == last_post_banner_type.id).all()
+        if last_post.end_time and (timedelta() <= end_time - today_datetime <= timedelta(minutes=1)):
+
+            posts = session.query(Post).select_from(BannerType).filter(BannerType.title == BannerTypeEnum.LAST_POST).all()
+            print(posts)
 
             for post in posts:
 
