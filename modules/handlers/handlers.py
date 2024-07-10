@@ -3,6 +3,7 @@ from telethon.events import CallbackQuery, ChatAction
 from telethon.types import PeerChannel, PeerUser
 from telethon.types import Channel as ChannelInstance
 from telethon.tl.functions.channels import GetFullChannelRequest
+from telethon.tl.functions.chatlists import GetExportedInvitesRequest
 from telethon.errors.rpcerrorlist import ChannelPrivateError
 from telethon.custom import Message
 from sqlalchemy.orm import Session
@@ -48,13 +49,13 @@ def del_step(user_id: int) -> None:
         del step_limit[int(user_id)]
 
 async def add_channel(event, channel: int) -> None:
-
           
     with Session(engine) as session:
 
         user = session.query(User).filter_by(user_id=int(event.sender.id)).first()
         channel_check = session.query(Channel).filter_by(channel_id=int(channel.id)).first()
         channel_info = await client(GetFullChannelRequest(PeerChannel(int(channel.id))))
+        
         if not channel_check:
             add_channel = Channel(channel_id=int(channel.id), user_id=user.id, channel_name=channel.title, channel_url=channel_info.full_chat.exported_invite.link)
             session.add(add_channel)
@@ -64,7 +65,6 @@ async def add_channel(event, channel: int) -> None:
         else:
             await event.reply(Strings.CHANNEL_ALREADY_EXIST)
     
-
 
 class CallBackQueryHandler(Base):
 
@@ -517,6 +517,7 @@ class TextHandler(Base):
         except Exception as e:
             print(e)
 
+
 class GetInformationsHandler(Base):
 
     async def user(event: Message) -> None:
@@ -780,6 +781,7 @@ class GetInformationsHandler(Base):
 
         except Exception as e:
             print(e)
+
 
 async def cron() -> None:
 
