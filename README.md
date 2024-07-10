@@ -13,3 +13,7 @@
     2 - python main.py defult-data -> add defult data to database
     3 - python main.py or python main.py run-bot -> run bot
     4 - pip install -r requarments.txt -> for install librarys
+
+# contact us:
+    1 - Telegram : t.me/Jarrare
+    2 - github : Github.com/arbabpouri
