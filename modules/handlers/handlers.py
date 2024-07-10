@@ -832,7 +832,7 @@ async def cron() -> None:
         end_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.end_time.hour, last_post.end_time.minute, 0 , 0)
         days = [jdatetime.datetime(day.date.year, day.date.month, day.date.day,0 , 0, 0 , 0) for day in last_post.days_date]
 
-        if (last_post.is_every_day or today_datetime.date() in days) and (timedelta() <= start_time - today_datetime <= timedelta(minutes=1)):
+        if (last_post.is_every_day or today_datetime in days) and (timedelta() <= start_time - today_datetime <= timedelta(minutes=1)):
 
             banners = session.query(Banner).join(BannerType).filter(and_(BannerType.title == BannerTypeEnum.LAST_POST)).all()
             
