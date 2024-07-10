@@ -16,7 +16,11 @@ from .buttons import InlineButtons, InlineButtonsData
 from .step import Step, step_limit, BasePermission, GetBannerPermission
 from config import Strings
 from ..enums import BannerTypeEnum
+import logging
 
+
+logging.basicConfig(filename="log.txt", filemode="a",format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 class Base(ABC):
     
@@ -43,7 +47,8 @@ def del_step(user_id: int) -> None:
     if int(user_id) in step_limit:
         del step_limit[int(user_id)]
 
-async def add_channel(event, channel: int) -> bool:
+async def add_channel(event, channel: int) -> None:
+
           
     with Session(engine) as session:
 
@@ -58,6 +63,7 @@ async def add_channel(event, channel: int) -> bool:
             del_step(event.sender_id)
         else:
             await event.reply(Strings.CHANNEL_ALREADY_EXIST)
+    
 
 
 class CallBackQueryHandler(Base):
@@ -442,436 +448,466 @@ class TextHandler(Base):
                 )
 
     async def admin(event: Message) -> None:
-        match(event.message.message):
 
-            case "/admin" | "/panel":
+        try:
 
-                del_step(event.sender_id)
+            match(event.message.message):
 
-                await client.send_message(
-                    entity=event.chat_id,
-                    message=Strings.ADMIN_PANEL,
-                    buttons=InlineButtons.ADMIN_PANEL
-                )
+                case "/admin" | "/panel":
+
+                    del_step(event.sender_id)
+
+                    await client.send_message(
+                        entity=event.chat_id,
+                        message=Strings.ADMIN_PANEL,
+                        buttons=InlineButtons.ADMIN_PANEL
+                    )
+        
+        
+        except Exception as e:
+            print(e)
 
     async def channel_action(event: ChatAction.Event) -> None:
+
+        try:
             
-        with Session(engine) as session:
-            channel = session.query(Channel).filter_by(channel_id=int(event.action_message.peer_id.channel_id)).first()
+            with Session(engine) as session:
+                channel = session.query(Channel).filter_by(channel_id=int(str(event.chat_id).replace("-100", ''))).first()
 
-            if channel and event.user_kicked:                        
+                if channel and event.user_kicked:                        
 
-                try:
+                    try:
 
-                    channel_info = await client(GetFullChannelRequest(PeerChannel(event.chat_id)))
-                    
-                    await client.send_message(
-                        entity=PeerUser(int(channel.user.user_id)),
-                        message=Strings.bot_not_admin(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link)
-                    )
-                    
-                except Exception as e:
-                    print(e)
-                    await client.send_message(
-                        entity=PeerUser(int(channel.user.user_id)),
-                        message=Strings.bot_not_admin(channel.channel_name, channel.channel_url)
-                    )
+                        channel_info = await client(GetFullChannelRequest(PeerChannel(event.chat_id)))
+                        
+                        await client.send_message(
+                            entity=PeerUser(int(channel.user.user_id)),
+                            message=Strings.bot_not_admin(channel_info.chats[0].title, channel_info.full_chat.exported_invite.link)
+                        )
+                        
+                    except Exception as e:
+                        print(e)
+                        await client.send_message(
+                            entity=PeerUser(int(channel.user.user_id)),
+                            message=Strings.bot_not_admin(channel.channel_name, channel.channel_url)
+                        )
 
-                finally:
-                    session.delete(channel)
-                    session.commit()
+                    finally:
+                        session.delete(channel)
+                        session.commit()
+
+        except Exception as e:
+            print(e)
 
     async def channel_lock(event: Message):
 
-        with Session(engine) as session:
-            channel = session.query(Channel).filter_by(channel_id=int(event.original_update.message.peer_id.channel_id)).first()
+        try:
 
-        if channel and channel.is_lock:
+            with Session(engine) as session:
+                channel = session.query(Channel).filter_by(channel_id=int(event.original_update.message.peer_id.channel_id)).first()
 
-            try:
-                await event.delete()
-            except Exception as e:
-                print(e)
-                await client.send_message(entity=PeerUser(channel.user.user_id), message=Strings.bot_not_permision(channel.channel_name, channel.channel_url))
+            if channel and channel.is_lock:
 
+                try:
+                    await event.delete()
+                except Exception as e:
+                    print(e)
+                    await client.send_message(entity=PeerUser(channel.user.user_id), message=Strings.bot_not_permision(channel.channel_name, channel.channel_url))
+
+        except Exception as e:
+            print(e)
 
 class GetInformationsHandler(Base):
 
     async def user(event: Message) -> None:
 
-        add_user(int(event.sender_id))
-        info = step_limit.get(int(event.sender_id))
+        try:
 
-        match(info.PART):
+            add_user(int(event.sender_id))
+            info = step_limit.get(int(event.sender_id))
 
-            case Step.ADD_NEW_CHANNEL:
+            match(info.PART):
 
-                if event.forward and (isinstance((channel := await event.forward.get_chat()), ChannelInstance)):
-                    try:
-                        if channel.admin_rights:
-                            await add_channel(event, channel)
-                        else:
-                            await event.reply(Strings.BOT_NOT_ADMIN)
-                    except Exception as e:
-                        print(e)
-                        await event.reply(Strings.ERROR, buttons=InlineButtons.BACK_TO_START_MENU)
-                        del_step(event.sender_id)
-                        
-                elif match(r"(?:@|(?:(?:(?:https?://)?t(?:elegram)?)\.me\/))(\w{4,})$", str(event.message.message)) or str(event.message.message).isnumeric():
-                   
-                    try:
-                        entity = await client.get_entity(int(event.message.message) if str(event.message.message).isnumeric() else str(event.message.message))
+                case Step.ADD_NEW_CHANNEL:
 
-                        if isinstance(entity, ChannelInstance):
-                            if entity.admin_rights:
-                                await add_channel(event, entity)
+                    if event.forward and (isinstance((channel := await event.forward.get_chat()), ChannelInstance)):
+                        try:
+                            if channel.admin_rights:
+                                await add_channel(event, channel)
                             else:
                                 await event.reply(Strings.BOT_NOT_ADMIN)
-                        else:
-                            await event.reply(Strings.NOT_CHANNEL)
+                        except Exception as e:
+                            print(e)
+                            await event.reply(Strings.ERROR, buttons=InlineButtons.BACK_TO_START_MENU)
+                            del_step(event.sender_id)
+                            
+                    elif match(r"(?:@|(?:(?:(?:https?://)?t(?:elegram)?)\.me\/))(\w{4,})$", str(event.message.message)) or str(event.message.message).isnumeric():
                     
+                        try:
+                            entity = await client.get_entity(int(event.message.message) if str(event.message.message).isnumeric() else str(event.message.message))
+
+                            if isinstance(entity, ChannelInstance):
+                                if entity.admin_rights:
+                                    await add_channel(event, entity)
+                                else:
+                                    await event.reply(Strings.BOT_NOT_ADMIN)
+                            else:
+                                await event.reply(Strings.NOT_CHANNEL)
+                        
+                        except Exception as e:
+                            print(e)
+                            await event.reply(Strings.ERROR, buttons=InlineButtons.BACK_TO_START_MENU)
+                            del_step(event.sender_id)
+
+                case Step.GET_BANNER:
+
+                    try:
+                        message = await client.forward_messages(
+                            entity=PeerChannel(BotConfig.BANNERS_CHANNEL_ID), 
+                            messages=event.message
+                        )
+
+                        with Session(engine) as session:
+                            banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == info.BANNER_TYPE_ID)).first()
+                            
+                            if banner:
+                                banner.banner_id = message.id
+                            else:
+                                user = session.query(User).filter_by(user_id=int(event.sender_id)).first()
+                                banner = Banner(
+                                    banner_id=message.id,
+                                    banner_type_id=info.BANNER_TYPE_ID,
+                                    user_id=user.id
+                                )
+                                session.add(banner)
+                            session.commit()
+                        
+                        await event.reply(Strings.BANNER_ADDED, buttons=InlineButtons.banner_panel())
+
+                        del_step(event.sender_id)
+
                     except Exception as e:
                         print(e)
-                        await event.reply(Strings.ERROR, buttons=InlineButtons.BACK_TO_START_MENU)
-                        del_step(event.sender_id)
+                        await event.reply(Strings.ERROR, buttons=InlineButtons.banner_panel())
 
-            case Step.GET_BANNER:
-
-                try:
-                    message = await client.forward_messages(
-                        entity=PeerChannel(BotConfig.BANNERS_CHANNEL_ID), 
-                        messages=event.message
-                    )
-
-                    with Session(engine) as session:
-                        banner = session.query(Banner).join(User).join(BannerType).filter(and_(User.user_id == int(event.sender_id), BannerType.id == info.BANNER_TYPE_ID)).first()
-                        
-                        if banner:
-                            banner.banner_id = message.id
-                        else:
-                            user = session.query(User).filter_by(user_id=int(event.sender_id)).first()
-                            banner = Banner(
-                                banner_id=message.id,
-                                banner_type_id=info.BANNER_TYPE_ID,
-                                user_id=user.id
-                            )
-                            session.add(banner)
-                        session.commit()
-                    
-                    await event.reply(Strings.BANNER_ADDED, buttons=InlineButtons.banner_panel())
-
-                    del_step(event.sender_id)
-
-                except Exception as e:
-                    print(e)
-                    await event.reply(Strings.ERROR, buttons=InlineButtons.banner_panel())
-            
+        except Exception as e:
+            print(e)   
+    
     async def admin(event: Message) -> None:
 
-        info = step_limit.get(int(event.sender_id))
+        try:
 
-        match(info.PART):
+            info = step_limit.get(int(event.sender_id))
 
-            case Step.ADD_NEW_ADMIN | Step.REMOVE_ADMIN:
-                
-                user_id = str(event.message.message)
+            match(info.PART):
 
-                if user_id == str(event.sender_id):
-                    await event.reply(Strings.NO_YOU)
+                case Step.ADD_NEW_ADMIN | Step.REMOVE_ADMIN:
+                    
+                    user_id = str(event.message.message)
 
-                elif user_id == str(BotConfig.CREATOR_USER_ID):
-                    await event.reply(Strings.IS_CREATOR)
+                    if user_id == str(event.sender_id):
+                        await event.reply(Strings.NO_YOU)
 
-                elif user_id.isnumeric():
+                    elif user_id == str(BotConfig.CREATOR_USER_ID):
+                        await event.reply(Strings.IS_CREATOR)
 
-                    with Session(engine) as session:
-                        user = session.query(User).filter_by(user_id=int(user_id)).first()
+                    elif user_id.isnumeric():
 
-                        if user:
+                        with Session(engine) as session:
+                            user = session.query(User).filter_by(user_id=int(user_id)).first()
 
-                            if user.is_admin:
+                            if user:
 
-                                if info.PART == Step.ADD_NEW_ADMIN:
-                                    await event.reply(Strings.USER_EXIST)
+                                if user.is_admin:
+
+                                    if info.PART == Step.ADD_NEW_ADMIN:
+                                        await event.reply(Strings.USER_EXIST)
+                                    else:
+                                        user.is_admin = False
+                                        session.commit()
+                                        await event.reply(Strings.ADMIN_REMOVED, buttons=InlineButtons.ADMIN_SETTING_PANEL)
+                                        del_step(event.sender_id)
                                 else:
-                                    user.is_admin = False
-                                    session.commit()
-                                    await event.reply(Strings.ADMIN_REMOVED, buttons=InlineButtons.ADMIN_SETTING_PANEL)
-                                    del_step(event.sender_id)
+
+                                    if info.PART == Step.ADD_NEW_ADMIN:
+                                        user.is_admin = True
+                                        session.commit()
+                                        await event.reply(Strings.ADMIN_ADDED, buttons=InlineButtons.ADMIN_SETTING_PANEL)
+                                        del_step(event.sender_id)
+                                    else:
+                                        await event.reply(Strings.USER_NOT_EXIST)
+
                             else:
+                                await event.reply(Strings.PLEASE_START_BOT)
+                    else:
 
-                                if info.PART == Step.ADD_NEW_ADMIN:
-                                    user.is_admin = True
-                                    session.commit()
-                                    await event.reply(Strings.ADMIN_ADDED, buttons=InlineButtons.ADMIN_SETTING_PANEL)
-                                    del_step(event.sender_id)
-                                else:
-                                    await event.reply(Strings.USER_NOT_EXIST)
+                        await event.reply(Strings.ENTER_NUMBER)
 
-                        else:
-                            await event.reply(Strings.PLEASE_START_BOT)
-                else:
-
-                    await event.reply(Strings.ENTER_NUMBER)
-
-            case Step.GET_REPLY:
-                
-                try:
-                    message = await client.send_message(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), event.message)
-
-                    with Session(engine) as session:
-                        banner_type = session.query(BannerType).filter_by(id=info.BANNER_TYPE_ID).first()
-                        banner_type.reply = message.id
-                        session.commit()
-                    
-                    await event.reply(Strings.REPLY_ADDED, buttons=InlineButtons.reply_panel())
-                    del_step(event.sender_id)
-                except Exception as e:
-                    print(e)
-                    await event.reply(Strings.ERROR, buttons=InlineButtons.reply_panel())
-
-            case Step.USER_STATS:
-                
-                user_id = str(event.message.message)
-
-                if user_id.isnumeric():
-                    
-                    with Session(engine) as session:
-                        user = session.query(User).filter_by(user_id=int(event.message.message)).first()
-
-                        if user:
-
-                            buttons = (*await InlineButtons.channels_buttons(user.user_id), InlineButtons.BACK_TO_ADMIN_MENU)
-                            await event.reply(Strings.SELECT, buttons=buttons)
-                            del_step(event.sender_id)
-
-                        else:
-
-                            await event.reply(Strings.USER_NOT_EXIST)
-
-                else:
-                    await event.reply(Strings.ENTER_NUMBER)
-                    
-            case Step.CHANGE_INFO:
-                
-                users = str(event.message.message).split(':')
-
-                if users.__len__() == 2:
-                    user_old, user_new = users
-
-                    with Session(engine) as session:
-                        user_old_q = session.query(User).filter_by(user_id=int(user_old)).first()
-                        user_new_q = session.query(User).filter_by(user_id=int(user_new)).first()
-
-                        if user_old_q:
-                            
-                            if user_new_q:
-                                session.delete(user_new_q)
-                                session.commit()
-
-                            user_old_q.user_id = int(user_new)
-                            session.add(User(user_id=int(user_old)))
-                            session.commit()
-
-                            del_step(event.sender_id)
-
-                            await event.reply(Strings.USER_CHANGED, buttons=InlineButtons.ADMIN_PANEL)
-
-                        else:
-
-                            await event.reply(Strings.USER_NOT_EXIST)
-                else:
-
-                    await event.reply(Strings.CHANGE_INFO)
-
-            case Step.GET_LAST_POST_START_TIME | Step.GET_LAST_POST_END_TIME | Step.ADD_NEW_RESHOT:
-
-                try:
-                    my_time = datetime.strptime(str(event.message.message), "%H:%M")
-                    my_time = time(hour=my_time.hour, minute=my_time.minute)
-
-                    with Session(engine) as session:
-                        
-                        if info.PART == Step.ADD_NEW_RESHOT:
-                            
-                            reshot = Reshot(time=my_time, banner_type_id=info.BANNER_TYPE_ID)
-                            session.add(reshot)
-                            session.commit()
-
-                            await event.reply(Strings.RESHOT_ADDED, buttons=InlineButtons.banners_reshot_times(info.BANNER_TYPE_ID))
-
-                        else:
-                            
-                            last_post = session.query(LastPost).first()
-
-                            if info.PART == Step.GET_LAST_POST_START_TIME:
-                                last_post.start_time = my_time
-                            else:
-                                last_post.end_time = my_time
-
-                            session.commit()
-                            await event.reply(Strings.TIME_CHANGED, buttons=InlineButtons.LAST_POST_BUTTONS)
-                        
-                        del_step(event.sender_id)
-
-                except Exception as e:
-                    await event.reply(Strings.ENTER_TIME)
-
-            case Step.GET_LAST_POST_DAYS:
-
-                dates = str(event.message.message).split('\n')
-                my_dates = list()
-                
-                for i in dates:
+                case Step.GET_REPLY:
                     
                     try:
+                        message = await client.send_message(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), event.message)
 
-                        my_date = datetime.strptime(str(i), "%Y/%m/%d")
-                        my_date = date(my_date.year, my_date.month, my_date.day)
-                        my_dates.append(my_date)
+                        with Session(engine) as session:
+                            banner_type = session.query(BannerType).filter_by(id=info.BANNER_TYPE_ID).first()
+                            banner_type.reply = message.id
+                            session.commit()
+                        
+                        await event.reply(Strings.REPLY_ADDED, buttons=InlineButtons.reply_panel())
+                        del_step(event.sender_id)
+                    except Exception as e:
+                        print(e)
+                        await event.reply(Strings.ERROR, buttons=InlineButtons.reply_panel())
+
+                case Step.USER_STATS:
+                    
+                    user_id = str(event.message.message)
+
+                    if user_id.isnumeric():
+                        
+                        with Session(engine) as session:
+                            user = session.query(User).filter_by(user_id=int(event.message.message)).first()
+
+                            if user:
+
+                                buttons = (*await InlineButtons.channels_buttons(user.user_id), InlineButtons.BACK_TO_ADMIN_MENU)
+                                await event.reply(Strings.SELECT, buttons=buttons)
+                                del_step(event.sender_id)
+
+                            else:
+
+                                await event.reply(Strings.USER_NOT_EXIST)
+
+                    else:
+                        await event.reply(Strings.ENTER_NUMBER)
+                        
+                case Step.CHANGE_INFO:
+                    
+                    users = str(event.message.message).split(':')
+
+                    if users.__len__() == 2:
+                        user_old, user_new = users
+
+                        with Session(engine) as session:
+                            user_old_q = session.query(User).filter_by(user_id=int(user_old)).first()
+                            user_new_q = session.query(User).filter_by(user_id=int(user_new)).first()
+
+                            if user_old_q:
+                                
+                                if user_new_q:
+                                    session.delete(user_new_q)
+                                    session.commit()
+
+                                user_old_q.user_id = int(user_new)
+                                session.add(User(user_id=int(user_old)))
+                                session.commit()
+
+                                del_step(event.sender_id)
+
+                                await event.reply(Strings.USER_CHANGED, buttons=InlineButtons.ADMIN_PANEL)
+
+                            else:
+
+                                await event.reply(Strings.USER_NOT_EXIST)
+                    else:
+
+                        await event.reply(Strings.CHANGE_INFO)
+
+                case Step.GET_LAST_POST_START_TIME | Step.GET_LAST_POST_END_TIME | Step.ADD_NEW_RESHOT:
+
+                    try:
+                        my_time = datetime.strptime(str(event.message.message), "%H:%M")
+                        my_time = time(hour=my_time.hour, minute=my_time.minute)
+
+                        with Session(engine) as session:
+                            
+                            if info.PART == Step.ADD_NEW_RESHOT:
+                                
+                                reshot = Reshot(time=my_time, banner_type_id=info.BANNER_TYPE_ID)
+                                session.add(reshot)
+                                session.commit()
+
+                                await event.reply(Strings.RESHOT_ADDED, buttons=InlineButtons.banners_reshot_times(info.BANNER_TYPE_ID))
+
+                            else:
+                                
+                                last_post = session.query(LastPost).first()
+
+                                if info.PART == Step.GET_LAST_POST_START_TIME:
+                                    last_post.start_time = my_time
+                                else:
+                                    last_post.end_time = my_time
+
+                                session.commit()
+                                await event.reply(Strings.TIME_CHANGED, buttons=InlineButtons.LAST_POST_BUTTONS)
+                            
+                            del_step(event.sender_id)
 
                     except Exception as e:
-                        await event.reply(Strings.ENTER_DATE)
-                        break
-                
-                else:
+                        await event.reply(Strings.ENTER_TIME)
 
-                    with Session(engine) as session:
-                        last_post = session.query(LastPost).first()
-                        days = session.query(Days).all()
-                        for day in days:
-                            session.delete(day)
-                        session.commit()
-                        for i in my_dates:
-                            session.add(Days(date=i, last_post_id=last_post.id))
-                        session.commit()
+                case Step.GET_LAST_POST_DAYS:
+
+                    dates = str(event.message.message).split('\n')
+                    my_dates = list()
                     
-                    del_step(event.sender_id)
-                    await event.reply(Strings.DAYS_ADDED, buttons=InlineButtons.ADMIN_PANEL)
+                    for i in dates:
+                        
+                        try:
 
+                            my_date = datetime.strptime(str(i), "%Y/%m/%d")
+                            my_date = date(my_date.year, my_date.month, my_date.day)
+                            my_dates.append(my_date)
+
+                        except Exception as e:
+                            await event.reply(Strings.ENTER_DATE)
+                            break
+                    
+                    else:
+
+                        with Session(engine) as session:
+                            last_post = session.query(LastPost).first()
+                            days = session.query(Days).all()
+                            for day in days:
+                                session.delete(day)
+                            session.commit()
+                            for i in my_dates:
+                                session.add(Days(date=i, last_post_id=last_post.id))
+                            session.commit()
+                        
+                        del_step(event.sender_id)
+                        await event.reply(Strings.DAYS_ADDED, buttons=InlineButtons.ADMIN_PANEL)
+
+        except Exception as e:
+            print(e)
 
 async def cron() -> None:
 
-    today_datetime = jdatetime.datetime.now()
+    try:
 
-    with Session(engine) as session:
+        today_datetime = jdatetime.datetime.now()
 
-        # region banners without last post banner
-        reshots = session.query(Reshot).all()
+        with Session(engine) as session:
 
-        for reshot in reshots:
+            # region banners without last post banner
+            reshots = session.query(Reshot).all()
 
-            reshot_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, reshot.time.hour, reshot.time.minute, 0 , 0)
+            for reshot in reshots:
 
-            if timedelta() <= reshot_time - today_datetime <= timedelta(minutes=1):
+                reshot_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, reshot.time.hour, reshot.time.minute, 0 , 0)
 
-                banners = session.query(Banner).filter_by(banner_type_id=reshot.banner_type_id).all()
+                if timedelta() <= reshot_time - today_datetime <= timedelta(minutes=1):
+
+                    banners = session.query(Banner).filter_by(banner_type_id=reshot.banner_type_id).all()
+                    
+                    for banner in banners:
+
+                        for channel in banner.user.channels:
+
+                            post = session.query(Post).filter_by(channel_id=channel.id, banner_id=banner.id).first()
+
+                            if post:
+
+                                try:
+                                    await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.post_id))
+                                except Exception as e:
+                                    print(e)
+
+                                if post.reply_id is not None:
+                                    try:
+                                        await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.reply_id))
+                                    except Exception as e:
+                                        print(e)
+                                
+                                session.delete(post)
+                                session.commit()
+                                
+                            try:
+
+                                try:
+
+                                    message_sended = await client.forward_messages(
+                                        entity=PeerChannel(channel.channel_id),
+                                        messages=banner.banner_id,
+                                        from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
+                                    )
+
+                                    reply = None
+
+                                    if banner.banner_type.title == BannerTypeEnum.KHALE:
+
+                                        await client.pin_message(entity=PeerChannel(channel.channel_id), message=message_sended.id)
+
+                                        if banner.banner_type.reply:
+                                        
+                                            reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
+                                            reply = await client.send_message(entity=PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
+
+                                    post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
+                                    session.add(post)
+                                    session.commit()
+
+                                except Exception as e:
+                                    print(e)
+                            
+                            except Exception as e:
+                                print(e)
+            #  endregion
+
+            # region last post banner
+            
+            last_post = session.query(LastPost).first()
+
+            if not last_post.start_time and not last_post.end_time:
+                return
+            
+            start_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.start_time.hour, last_post.start_time.minute, 0 , 0)
+            end_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.end_time.hour, last_post.end_time.minute, 0 , 0)
+            days = [jdatetime.datetime(day.date.year, day.date.month, day.date.day,0 , 0, 0 , 0) for day in last_post.days_date]
+
+            if (last_post.is_every_day or (days and today_datetime in days)) and (timedelta() <= start_time - today_datetime <= timedelta(minutes=1)):
+
+                banners = session.query(Banner).join(BannerType).filter(and_(BannerType.title == BannerTypeEnum.LAST_POST)).all()
                 
                 for banner in banners:
 
                     for channel in banner.user.channels:
 
-                        post = session.query(Post).filter_by(channel_id=channel.id, banner_id=banner.id).first()
+                        channel.is_lock = True
 
-                        if post:
-
-                            try:
-                                await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.post_id))
-                            except Exception as e:
-                                print(e)
-
-                            if post.reply_id is not None:
-                                try:
-                                    await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.reply_id))
-                                except Exception as e:
-                                    print(e)
-                            
-                            session.delete(post)
-                            session.commit()
-                            
-                        try:
-
-                            try:
-
-                                message_sended = await client.forward_messages(
-                                    entity=PeerChannel(channel.channel_id),
-                                    messages=banner.banner_id,
-                                    from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
-                                )
-
-                                reply = None
-
-                                if banner.banner_type.title == BannerTypeEnum.KHALE:
-
-                                    await client.pin_message(entity=PeerChannel(channel.channel_id), message=message_sended.id)
-
-                                    if banner.banner_type.reply:
-                                    
-                                        reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
-                                        reply = await client.send_message(entity=PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
-
-                                post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
-                                session.add(post)
-                                session.commit()
-
-                            except Exception as e:
-                                print(e)
-                        
-                        except Exception as e:
-                            print(e)
-        #  endregion
-
-        # region last post banner
-        
-        last_post = session.query(LastPost).first()
-
-        if not last_post.start_time and not last_post.end_time:
-            return
-        
-        start_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.start_time.hour, last_post.start_time.minute, 0 , 0)
-        end_time = jdatetime.datetime(today_datetime.year, today_datetime.month, today_datetime.day, last_post.end_time.hour, last_post.end_time.minute, 0 , 0)
-        days = [jdatetime.datetime(day.date.year, day.date.month, day.date.day,0 , 0, 0 , 0) for day in last_post.days_date]
-
-        if (last_post.is_every_day or today_datetime in days) and (timedelta() <= start_time - today_datetime <= timedelta(minutes=1)):
-
-            banners = session.query(Banner).join(BannerType).filter(and_(BannerType.title == BannerTypeEnum.LAST_POST)).all()
-            
-            for banner in banners:
-
-                for channel in banner.user.channels:
-
-                    channel.is_lock = True
-
-                    session.commit()
-
-                    try:
-
-                        message_sended = await client.forward_messages(
-                            PeerChannel(channel.channel_id), 
-                            messages=banner.banner_id,
-                            from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
-                        )
-
-                        post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
-                        session.add(post)
                         session.commit()
 
+                        try:
+
+                            message_sended = await client.forward_messages(
+                                PeerChannel(channel.channel_id), 
+                                messages=banner.banner_id,
+                                from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
+                            )
+
+                            post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
+                            session.add(post)
+                            session.commit()
+
+                        except Exception as e:
+                            print(e)
+
+            if last_post.end_time and (timedelta() <= end_time - today_datetime <= timedelta(minutes=1)):
+
+                posts = session.query(Post).select_from(BannerType).filter(BannerType.title == BannerTypeEnum.LAST_POST).all()
+                print(posts)
+
+                for post in posts:
+
+                    try:
+                        session.query(Post).filter_by(channel_id=channel.id, banner_id=banner.id).first()
+                        await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
+                        post.channel.is_lock = False
+                        session.commit()
                     except Exception as e:
                         print(e)
 
-        if last_post.end_time and (timedelta() <= end_time - today_datetime <= timedelta(minutes=1)):
-
-            posts = session.query(Post).select_from(BannerType).filter(BannerType.title == BannerTypeEnum.LAST_POST).all()
-            print(posts)
-
-            for post in posts:
-
-                try:
-                    session.query(Post).filter_by(channel_id=channel.id, banner_id=banner.id).first()
-                    await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
-                    post.channel.is_lock = False
-                    session.commit()
-                except Exception as e:
-                    print(e)
-
-        # endregion
+            # endregion
+    
+    except Exception as e:
+        print(e)
