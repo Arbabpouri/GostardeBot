@@ -29,7 +29,7 @@ def main() -> None:
     client.add_event_handler(callback=GetInformationsHandler.user, event=NewMessage(func=rules.get_informations_user))
     client.add_event_handler(callback=GetInformationsHandler.admin, event=NewMessage(func=rules.get_informations_admin))
     client.add_event_handler(callback=TextHandler.channel_action, event=ChatAction(func=lambda e: e.is_channel))
-    client.add_event_handler(callback=TextHandler.channel_lock, event=NewMessage(func=lambda e: e.is_channel))
+    # client.add_event_handler(callback=TextHandler.channel_lock, event=NewMessage(func=lambda e: e.is_channel))
     
     
     crontab(spec="* * * * *", func=cron)
