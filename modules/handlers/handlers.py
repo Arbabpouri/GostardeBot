@@ -897,15 +897,12 @@ async def cron() -> None:
             if last_post.end_time and (timedelta() <= end_time - today_datetime <= timedelta(minutes=1)):
 
                 posts = session.query(Post).select_from(BannerType).filter(BannerType.title == BannerTypeEnum.LAST_POST).all()
-                print(posts)
 
                 for post in posts:
-
+                    post.channel.is_lock = False
+                    session.commit()
                     try:
-                        session.query(Post).filter_by(channel_id=channel.id, banner_id=banner.id).first()
                         await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
-                        post.channel.is_lock = False
-                        session.commit()
                     except Exception as e:
                         print(e)
 
