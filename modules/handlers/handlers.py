@@ -904,7 +904,7 @@ async def cron() -> None:
                     post = session.query(Post).filter_by(channel_id=channel.id).first()
                     post.channel.is_lock = False
                     session.commit()
-                    
+
                     try:
                         await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
                     except Exception as e:
