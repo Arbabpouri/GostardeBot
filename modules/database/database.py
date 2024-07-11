@@ -84,4 +84,3 @@ class Post(Base):
     channel: Mapped["Channel"] = relationship(back_populates="posts")
     banner_id: Mapped[int] = mapped_column(ForeignKey("banners.id"))
     banner: Mapped["Banner"] = relationship(back_populates="posts")
-
