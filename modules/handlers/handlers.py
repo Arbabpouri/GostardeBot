@@ -504,7 +504,7 @@ class TextHandler(Base):
         try:
 
             with Session(engine) as session:
-                channel = session.query(Channel).filter_by(channel_id=int(event.original_update.message.peer_id.channel_id)).first()
+                channel = session.query(Channel).filter_by(channel_id=int(str(event.chat_id).replace("-100", ''))).first()
 
             if channel and channel.is_lock:
 
