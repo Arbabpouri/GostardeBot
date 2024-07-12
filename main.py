@@ -40,8 +40,6 @@ def main() -> None:
     # run telegram bot
     client.run_until_disconnected()
 
-    
-
 
 def create_table() -> None:
 
