@@ -77,7 +77,8 @@ if __name__ == "__main__":
         while True:
             try:
                 client.run_until_disconnected()
-            except ConnectionError as e:
+            except Exception as e:
+                print(e)
                 print("dissconnected")
 
     elif argv[1] == "create-table": 
