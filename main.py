@@ -72,9 +72,19 @@ def add_defult_data() -> None:
 
 if __name__ == "__main__":
 
-    if argv.__len__() <= 1 or argv[1] == "run-bot": main()
-    elif argv[1] == "create-table": create_table()
-    elif argv[1] == "defult-data": add_defult_data()
+    if argv.__len__() <= 1 or argv[1] == "run-bot": 
+        while True:
+            try:
+
+                main()
+
+            except ConnectionError as e:
+                print("dissconnected")
+
+    elif argv[1] == "create-table": 
+        create_table()
+    elif argv[1] == "defult-data": 
+        add_defult_data()
     else:
         print(
             "error in send arg , args must be : \n"
