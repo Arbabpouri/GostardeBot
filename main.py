@@ -34,9 +34,9 @@ def main() -> None:
     
     crontab(spec="* * * * *", func=cron)
 
-    print("Handler Created\nBot running successfully")
+    print("Handler Created")
 
-    client.run_until_disconnected()
+    
 
 
 def create_table() -> None:
@@ -73,11 +73,10 @@ def add_defult_data() -> None:
 if __name__ == "__main__":
 
     if argv.__len__() <= 1 or argv[1] == "run-bot": 
+        main()
         while True:
             try:
-
-                main()
-
+                client.run_until_disconnected()
             except ConnectionError as e:
                 print("dissconnected")
 
