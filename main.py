@@ -77,7 +77,7 @@ if __name__ == "__main__":
         while True:
             try:
                 client.run_until_disconnected()
-            except Exception as e:
+            except ConnectionError as e:
                 print(e)
                 print("dissconnected")
 
