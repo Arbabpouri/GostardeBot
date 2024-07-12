@@ -894,21 +894,25 @@ async def cron() -> None:
                         except Exception as e:
                             print(e)
 
-            if last_post.end_time and (timedelta() <= end_time - today_datetime <= timedelta(minutes=1)):
+            if last_post.end_time and (timedelta() <= end_time - today_datetime <= timedelta(minutes=2)):
 
                 banner_type = session.query(BannerType).filter_by(title=BannerTypeEnum.LAST_POST).first()
                 posts = session.query(Post).join(Banner).filter(Banner.banner_type_id == banner_type.id).all()
                 
+                
                 for post in posts:
-
-                    post = session.query(Post).filter_by(channel_id=channel.id).first()
                     post.channel.is_lock = False
-                    session.commit()
-
+                
                     try:
                         await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
                     except Exception as e:
                         print(e)
+                    
+                    session.delete(post)
+
+                session.commit()
+                
+                
 
             # endregion
     
