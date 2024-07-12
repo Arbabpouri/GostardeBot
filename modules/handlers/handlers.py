@@ -1,23 +1,24 @@
-from abc import ABC, abstractmethod
 from telethon.events import CallbackQuery, ChatAction
 from telethon.types import PeerChannel, PeerUser
 from telethon.types import Channel as ChannelInstance
 from telethon.tl.functions.channels import GetFullChannelRequest
-from telethon.tl.functions.chatlists import GetExportedInvitesRequest
-from telethon.errors.rpcerrorlist import ChannelPrivateError
 from telethon.custom import Message
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
+from abc import ABC, abstractmethod
 from datetime import datetime, time, date, timedelta
-import jdatetime
 from re import match
+from asyncio import sleep
+import logging
+import jdatetime
+
 from ..database import *
 from .app import client
 from .buttons import InlineButtons, InlineButtonsData
 from .step import Step, step_limit, BasePermission, GetBannerPermission
 from config import Strings
 from ..enums import BannerTypeEnum
-import logging
+
 
 
 logging.basicConfig(filename="log.txt", filemode="a",format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
@@ -446,6 +447,16 @@ class TextHandler(Base):
                     message=Strings.START_MENU,
                     buttons=InlineButtons.START_MENU
                 )
+            
+            case "/cancel":
+
+                del_step(event.sender_id)
+
+                await client.send_message(
+                    event.chat_id,
+                    message=Strings.PROCESS_CANCELED,
+                    buttons=InlineButtons.START_MENU
+                )
 
     async def admin(event: Message) -> None:
 
@@ -823,6 +834,8 @@ async def cron() -> None:
                                 
                                 session.delete(post)
                                 session.commit()
+
+                            await sleep(0.5)
                                 
                             try:
 
@@ -848,12 +861,14 @@ async def cron() -> None:
                                     post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
                                     session.add(post)
                                     session.commit()
-
+                                    
                                 except Exception as e:
                                     print(e)
                             
                             except Exception as e:
                                 print(e)
+                        
+                        await sleep(1.5)
             #  endregion
 
             # region last post banner
@@ -890,6 +905,7 @@ async def cron() -> None:
                             post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
                             session.add(post)
                             session.commit()
+                            await sleep(2)
 
                         except Exception as e:
                             print(e)
@@ -909,10 +925,8 @@ async def cron() -> None:
                         print(e)
                     
                     session.delete(post)
-
-                session.commit()
-                
-                
+                    session.commit()
+                    await sleep(1)
 
             # endregion
     
