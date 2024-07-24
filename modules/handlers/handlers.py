@@ -2,6 +2,7 @@ from telethon.events import CallbackQuery, ChatAction
 from telethon.types import PeerChannel, PeerUser
 from telethon.types import Channel as ChannelInstance
 from telethon.tl.functions.channels import GetFullChannelRequest
+from telethon.errors.rpcerrorlist import FloodWaitError
 from telethon.custom import Message
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
@@ -823,52 +824,80 @@ async def cron() -> None:
 
                                 try:
                                     await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.post_id))
+                                
+                                except FloodWaitError as e:
+
+                                    await sleep(e.seconds + 1)
+                                    try:
+                                        await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.post_id))
+                                    except Exception as e:
+                                        print(e)
+
                                 except Exception as e:
                                     print(e)
 
                                 if post.reply_id is not None:
                                     try:
                                         await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.reply_id))
+                                    
+                                    except FloodWaitError as e:
+                                        await sleep(e.seconds + 1)
+                                        try: 
+                                            await client.delete_messages(entity=PeerChannel(post.channel.channel_id), message_ids=int(post.reply_id))
+                                        except Exception as e: 
+                                            print(e)
                                     except Exception as e:
                                         print(e)
                                 
                                 session.delete(post)
                                 session.commit()
 
-                            await sleep(0.5)
+                            await sleep(1)
                                 
                             try:
 
-                                try:
-
+                                
+                                try: 
                                     message_sended = await client.forward_messages(
                                         entity=PeerChannel(channel.channel_id),
                                         messages=banner.banner_id,
                                         from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
                                     )
+                                except FloodWaitError as e:
+                                    await sleep(e.seconds + 1)
+                                    message_sended = await client.forward_messages(
+                                        entity=PeerChannel(channel.channel_id),
+                                        messages=banner.banner_id,
+                                        from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
+                                    )
+                                    
 
-                                    reply = None
+                                reply = None
 
-                                    if banner.banner_type.title == BannerTypeEnum.KHALE:
+                                if banner.banner_type.title == BannerTypeEnum.KHALE:
 
-                                        await client.pin_message(entity=PeerChannel(channel.channel_id), message=message_sended.id)
+                                    await client.pin_message(entity=PeerChannel(channel.channel_id), message=message_sended.id)
 
-                                        if banner.banner_type.reply:
-                                        
+                                    if banner.banner_type.reply:
+
+                                        try:
+                                    
+                                            reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
+                                            reply = await client.send_message(entity=PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
+                                        except FloodWaitError as e:
+                                            await sleep(e.seconds + 1)
+
                                             reply = await client.get_messages(PeerChannel(BotConfig.REPLYS_CHANNEL_ID), ids=banner.banner_type.reply)
                                             reply = await client.send_message(entity=PeerChannel(channel.channel_id), message=reply, reply_to=message_sended)
 
-                                    post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
-                                    session.add(post)
-                                    session.commit()
-                                    
-                                except Exception as e:
-                                    print(e)
+                                post = Post(post_id=message_sended.id, reply_id=reply.id if reply else None, channel_id=channel.id, banner_id=banner.id)
+                                session.add(post)
+                                session.commit()
                             
                             except Exception as e:
                                 print(e)
                         
-                        await sleep(1.5)
+                        await sleep(2)
             #  endregion
 
             # region last post banner
@@ -896,16 +925,25 @@ async def cron() -> None:
 
                         try:
 
-                            message_sended = await client.forward_messages(
-                                PeerChannel(channel.channel_id), 
-                                messages=banner.banner_id,
-                                from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
-                            )
+                            try:
+                                message_sended = await client.forward_messages(
+                                    PeerChannel(channel.channel_id), 
+                                    messages=banner.banner_id,
+                                    from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
+                                )
+                            
+                            except FloodWaitError as e:
+                                await sleep(e.seconds + 1)
+                                message_sended = await client.forward_messages(
+                                    PeerChannel(channel.channel_id), 
+                                    messages=banner.banner_id,
+                                    from_peer=PeerChannel(BotConfig.BANNERS_CHANNEL_ID)
+                                )
 
                             post = Post(post_id=message_sended.id, channel_id=channel.id, banner_id=banner.id)
                             session.add(post)
                             session.commit()
-                            await sleep(2)
+                            await sleep(3)
 
                         except Exception as e:
                             print(e)
@@ -921,12 +959,18 @@ async def cron() -> None:
                 
                     try:
                         await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
+                    except FloodWaitError as e:
+                        await sleep(e.seconds + 1)
+                        try:
+                            await client.delete_messages(PeerChannel(post.channel.channel_id), message_ids=post.post_id)
+                        except Exception as e:
+                            print(e)
                     except Exception as e:
                         print(e)
                     
                     session.delete(post)
                     session.commit()
-                    await sleep(1)
+                    await sleep(2)
 
             # endregion
     
